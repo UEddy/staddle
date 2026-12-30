@@ -1,0 +1,177 @@
+// The test desk. It stands in for the ZEC and dollar swap that NEAR Intents does on the
+// real chains. One pass:
+//   1. sync the shielded wallet
+//   2. for each new payment with an order in its memo, pay test dollars into the keep
+//   3. for each release paid to the desk, send shielded ZEC back
+//   4. shrink any bet that is running low
+// It keeps no records of its own. What is done is read from the two chains each time, so
+// a pass that dies half way is picked up by the next one.
+import fs from 'node:fs'
+import { createPublicClient, createWalletClient, http, parseAbi, parseAbiItem, BaseError } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
+import { bscTestnet } from 'viem/chains'
+import { decode, HOLD, receipt, releaseId, toWad } from '../shared/order.mjs'
+import { marketPrice, signPrice } from '../shared/price.mjs'
+import { ZcashWallet } from './wallet.mjs'
+
+const env = (k, d) => process.env[k] ?? d ?? (() => { throw new Error(`${k} is not set`) })()
+const where = JSON.parse(fs.readFileSync(env('DEPLOYMENT', new URL('../contracts/deployments/97.json', import.meta.url).pathname)))
+const operator = privateKeyToAccount(env('OPERATOR_KEY'))
+const signer = privateKeyToAccount(env('SIGNER_KEY'))
+const transport = http(env('BSC_RPC', 'https://bsc-testnet-rpc.publicnode.com'), { retryCount: 4 })
+const chain = { ...bscTestnet, id: where.chainId }
+const pub = createPublicClient({ chain, transport, pollingInterval: 1000 })
+const wal = createWalletClient({ chain, transport, account: operator })
+const zec = new ZcashWallet({ bin: env('ZCASH_DEVTOOL', 'zcash-devtool'), dir: env('ZCASH_WALLET'), identity: env('ZCASH_IDENTITY'), server: env('ZCASH_SERVER', '127.0.0.1:9067') })
+
+const CONFIRMATIONS = Number(env('CONFIRMATIONS', '3'))
+/** Half a percent each way, what a real swap roughly costs, so the app doesn't flatter itself. */
+const SPREAD_BPS = 50n
+const MIN_ZAT = 100_000n
+const NETWORK_FEE = 20_000n
+const LOG_SPAN = 40_000n
+
+const errors = ['error AlreadyUsed()', 'error OnlyOperator()', 'error Expired()', 'error BadSignature()', 'error StalePrice()', 'error NothingHeld()', 'error NotLow()', 'error Zero()', 'error JumpTooBig()', 'error TooOld()', 'error FromTheFuture()', 'error WrongSigner()']
+const deskAbi = parseAbi([
+  'function payHold(bytes32 receipt, address owner, uint256 zec, uint256 dollars, uint256 deadline, bytes sig, bytes priceUpdate)',
+  'function payRefill(bytes32 receipt, address owner, uint256 dollars, bytes priceUpdate)',
+  'function settle(bytes32 releaseId, address owner, bytes32 receipt, uint256 dollars)',
+  'function refuse(bytes32 receipt)',
+  'function used(bytes32) view returns (bool)',
+  'function returned(bytes32) view returns (bytes32)',
+  ...errors
+])
+const staddleAbi = parseAbi([
+  'function isLow(address owner, uint256 price) view returns (bool)',
+  'function trim(address owner, bytes priceUpdate) returns (uint256)',
+  'function keeps(address) view returns (uint256 zec, uint256 bet, uint256 dollars, uint256 entry, uint256 rateMark)',
+  ...errors
+])
+const Released = parseAbiItem('event Released(address indexed owner, address indexed to, uint256 dollars, uint256 price)')
+
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a)
+const read = (address, abi, functionName, args = []) => pub.readContract({ address, abi, functionName, args })
+const price = async () => signPrice(signer, where.feed, where.chainId, await marketPrice())
+/** Orders that can never succeed. Everything else is tried again on the next pass. */
+const HOPELESS = new Set(['Expired', 'BadSignature', 'NothingHeld', 'Zero'])
+
+async function write(address, abi, functionName, args) {
+  const { request } = await pub.simulateContract({ account: operator, address, abi, functionName, args })
+  const hash = await wal.writeContract(request)
+  const r = await pub.waitForTransactionReceipt({ hash, timeout: 90_000 })
+  if (r.status !== 'success') throw new Error(`${functionName} failed in ${hash}`)
+  return hash
+}
+const why = (e) => {
+  const found = e instanceof BaseError && e.walk((x) => x.data?.errorName)
+  return found ? found.data.errorName : null
+}
+
+/** Where each owner's ZEC goes back to: named in the memo of their last accepted order. */
+const returnTo = new Map()
+
+async function payments() {
+  const tip = zec.tip()
+  for (const p of zec.received()) {
+    const order = decode(p.memo)
+    if (!order || p.zat < MIN_ZAT) continue
+    const rec = receipt(p.txid, order.secret)
+    if (await read(where.desk, deskAbi, 'used', [rec])) {
+      // A refused order was sent back, so its address was never vouched for by an owner.
+      if (order.kind === HOLD && !refused.has(p.txid)) returnTo.set(order.owner, { address: order.returnTo, secret: order.secret })
+      continue
+    }
+    if (tip - p.height + 1 < CONFIRMATIONS) {
+      log(`payment ${p.txid.slice(0, 8)} has ${tip - p.height + 1} of ${CONFIRMATIONS} confirmations`)
+      continue
+    }
+    const now = await price()
+    const dollars = ((toWad(p.zat) * now.price) / 10n ** 18n * (10_000n - SPREAD_BPS)) / 10_000n
+    try {
+      const hash = order.kind === HOLD
+        ? await write(where.desk, deskAbi, 'payHold', [rec, order.owner, toWad(order.zec), dollars, order.deadline, order.signature, now.update])
+        : await write(where.desk, deskAbi, 'payRefill', [rec, order.owner, dollars, now.update])
+      if (order.kind === HOLD) returnTo.set(order.owner, { address: order.returnTo, secret: order.secret })
+      log(`${order.kind === HOLD ? 'hold' : 'refill'} for ${order.owner} from ${p.txid}: ${hash}`)
+    } catch (e) {
+      if (!HOPELESS.has(why(e))) throw e
+      await sendBack(p, order, rec, why(e))
+    }
+  }
+}
+
+const refusal = (txid) => `Staddle returned your payment ${txid}`
+let refused = new Set()
+
+async function sendBack(p, order, rec, reason) {
+  const to = order.returnTo ?? returnTo.get(order.owner)?.address
+  if (!to) return log(`payment ${p.txid} can't be used (${reason}) and names no return address`)
+  if (!refused.has(p.txid)) {
+    const id = await zec.send(to, p.zat - NETWORK_FEE, refusal(p.txid))
+    refused.add(p.txid)
+    log(`sent ${p.txid} back (${reason}) in ${id}`)
+  }
+  await write(where.desk, deskAbi, 'refuse', [rec])
+}
+
+async function releases() {
+  const last = await pub.getBlockNumber()
+  const events = []
+  for (let from = BigInt(where.fromBlock); from <= last; from += LOG_SPAN) {
+    const to = from + LOG_SPAN - 1n < last ? from + LOG_SPAN - 1n : last
+    events.push(...await pub.getLogs({ address: where.staddle, event: Released, args: { to: where.desk }, fromBlock: from, toBlock: to }))
+  }
+  for (const e of events) {
+    const id = releaseId(e.transactionHash, e.logIndex)
+    if (BigInt(await read(where.desk, deskAbi, 'returned', [id]))) continue
+    const { owner, dollars } = e.args
+    const back = returnTo.get(owner.toLowerCase())
+    if (!back) {
+      log(`release ${e.transactionHash} has no return address`)
+      continue
+    }
+    const memo = `Staddle release ${id}`
+    const tip = zec.tip()
+    let txid = zec.sent().find((s) => s.memo === memo && (s.height || !s.expiry || s.expiry > tip))?.txid
+    if (!txid) {
+      const now = await price()
+      const zat = ((dollars * 10n ** 8n) / now.price * (10_000n - SPREAD_BPS)) / 10_000n - NETWORK_FEE
+      if (zat > 0n) txid = await zec.send(back.address, zat, memo)
+      log(`sent ${zat} zatoshi back for ${owner}: ${txid}`)
+    }
+    const hash = await write(where.desk, deskAbi, 'settle', [id, owner, txid ? receipt(txid, back.secret) : id, dollars])
+    log(`settled release ${e.transactionHash}: ${hash}`)
+  }
+}
+
+async function trims() {
+  let now
+  for (const owner of returnTo.keys()) {
+    const [, bet] = await read(where.staddle, staddleAbi, 'keeps', [owner])
+    if (!bet) continue
+    now ??= await price()
+    if (!(await read(where.staddle, staddleAbi, 'isLow', [owner, now.price]))) continue
+    log(`shrunk the bet of ${owner}: ${await write(where.staddle, staddleAbi, 'trim', [owner, now.update])}`)
+  }
+}
+
+async function pass() {
+  await zec.sync()
+  await zec.enhance()
+  refused = new Set(zec.sent().map((s) => s.memo.match(/^Staddle returned your payment ([0-9a-f]{64})$/)?.[1]).filter(Boolean))
+  await payments()
+  await releases()
+  await trims()
+}
+
+const every = Number(process.argv.find((a) => a.startsWith('--every='))?.slice(8) ?? 0)
+do {
+  try {
+    await pass()
+    log(`pass done at block ${zec.tip()}`)
+  } catch (e) {
+    log('pass failed:', e.shortMessage ?? e.message)
+    if (!every) process.exitCode = 1
+  }
+  if (every) await new Promise((r) => setTimeout(r, every * 1000))
+} while (every)

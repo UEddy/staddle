@@ -1,0 +1,13 @@
+{
+  "name": "staddle",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "bridge": "node desk/bridge.mjs",
+    "desk": "node desk/desk.mjs --every=30",
+    "test": "node --test shared/*.test.mjs"
+  },
+  "dependencies": { "viem": "2.58.16" }
+}
