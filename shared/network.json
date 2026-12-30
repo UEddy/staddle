@@ -1,0 +1,7 @@
+{ "name": "Zcash testnet and BNB Smart Chain testnet",
+  "deskZcash": "utest18s9k7gmqx9t5m3qevntgqr7hq2e0uh0gp4kmg24yhl5z4gh7uypz9f99fa0auu922yldqsrzv7wm3hz4ytqst57d227wg7urauggksev",
+  "bscRpc": "https://bsc-testnet-rpc.publicnode.com",
+  "bscExplorer": "https://testnet.bscscan.com",
+  "zcashExplorer": "https://testnet.zecblock.com",
+  "faucetZec": "https://faucet.testnet.valargroup.dev",
+  "code": "https://github.com/UEddy/staddle" }

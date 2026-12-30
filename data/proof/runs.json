@@ -1,0 +1,13 @@
+[
+  {
+    "title": "Out and back through the app, 30 December 2026",
+    "about": "Half of $115 crossed as shielded ZEC, stood behind the other half, and came home. In all, 0.0609545 test ZEC went out and 0.0601710 came back.",
+    "steps": [
+      { "what": "Shielded ZEC paid to the desk, with the order in its memo", "chain": "zcash", "tx": "c587373da363f337a410ab772838f207478a4dffccabd88de5938bba2283c41a" },
+      { "what": "Dollars put behind the ZEC that stayed", "chain": "bnb", "tx": "0x4b413f271f5892fb57595ed09df6635fc538ddae4432c788cb77781c91720156" },
+      { "what": "Switched off with a signature; the bet closes", "chain": "bnb", "tx": "0x921bc4e4a07f614253262045eb1e5606159810eb981a9fbed4aca002b31284be" },
+      { "what": "Shielded ZEC sent back", "chain": "zcash", "tx": "f2b9d9694958102aad9d94add72a979b7a2f8986c9fc1a17dd9a42a8b2aa5451" },
+      { "what": "The desk settles the release", "chain": "bnb", "tx": "0x7e08505050224c474c08f4e2124dbab1a7c5f5bbfd6aa9991acd98a889d9a88e" }
+    ]
+  }
+]

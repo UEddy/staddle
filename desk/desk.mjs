@@ -4,6 +4,7 @@
 //   2. for each new payment with an order in its memo, pay test dollars into the keep
 //   3. for each release paid to the desk, send shielded ZEC back
 //   4. shrink any bet that is running low
+//   5. post the price now and then, so the app can tell that the desk is awake
 // It keeps no records of its own. What is done is read from the two chains each time, so
 // a pass that dies half way is picked up by the next one.
 import fs from 'node:fs'
@@ -29,7 +30,8 @@ const CONFIRMATIONS = Number(env('CONFIRMATIONS', '3'))
 const SPREAD_BPS = 50n
 const MIN_ZAT = 100_000n
 const NETWORK_FEE = 10_000n
-const LOG_SPAN = 40_000n
+/** The public node answers for at most 10,000 blocks at a time. */
+const LOG_SPAN = 9_000n
 
 const errors = ['error AlreadyUsed()', 'error OnlyOperator()', 'error Expired()', 'error BadSignature()', 'error StalePrice()', 'error NothingHeld()', 'error NotLow()', 'error Zero()', 'error JumpTooBig()', 'error TooOld()', 'error FromTheFuture()', 'error WrongSigner()']
 const deskAbi = parseAbi([
@@ -73,7 +75,7 @@ async function payments() {
   const tip = zec.tip()
   for (const p of zec.received()) {
     const order = decode(p.memo)
-    if (!order || p.zat < MIN_ZAT) continue
+    if (!order || p.zat < MIN_ZAT || p.height < where.zcashFrom) continue
     const rec = receipt(p.txid, order.secret)
     if (await read(where.desk, deskAbi, 'used', [rec])) {
       // A refused order was sent back, so its address was never vouched for by an owner.
@@ -109,16 +111,29 @@ async function sendBack(p, order, rec, reason) {
   await write(where.desk, deskAbi, 'refuse', [rec])
 }
 
-async function releases() {
+const waiting = new Map()
+let scanned = BigInt(where.fromBlock) - 1n
+
+/** The first pass reads every release since deployment; later ones only what is new. */
+async function newReleases() {
   const last = await pub.getBlockNumber()
-  const events = []
-  for (let from = BigInt(where.fromBlock); from <= last; from += LOG_SPAN) {
-    const to = from + LOG_SPAN - 1n < last ? from + LOG_SPAN - 1n : last
-    events.push(...await pub.getLogs({ address: where.staddle, event: Released, args: { to: where.desk }, fromBlock: from, toBlock: to }))
+  const spans = []
+  for (let from = scanned + 1n; from <= last; from += LOG_SPAN) spans.push([from, from + LOG_SPAN - 1n < last ? from + LOG_SPAN - 1n : last])
+  for (let i = 0; i < spans.length; i += 8) {
+    const found = await Promise.all(spans.slice(i, i + 8).map(([fromBlock, toBlock]) =>
+      pub.getLogs({ address: where.staddle, event: Released, args: { to: where.desk }, fromBlock, toBlock })))
+    for (const e of found.flat()) waiting.set(releaseId(e.transactionHash, e.logIndex), e)
   }
-  for (const e of events) {
-    const id = releaseId(e.transactionHash, e.logIndex)
-    if (BigInt(await read(where.desk, deskAbi, 'returned', [id]))) continue
+  scanned = last
+}
+
+async function releases() {
+  await newReleases()
+  for (const [id, e] of waiting) {
+    if (BigInt(await read(where.desk, deskAbi, 'returned', [id]))) {
+      waiting.delete(id)
+      continue
+    }
     const { owner, dollars } = e.args
     const back = returnTo.get(owner.toLowerCase())
     if (!back) {
@@ -135,6 +150,7 @@ async function releases() {
       log(`sent ${zat} zatoshi back for ${owner}: ${txid}`)
     }
     const hash = await write(where.desk, deskAbi, 'settle', [id, owner, txid ? receipt(txid, back.secret) : id, dollars])
+    waiting.delete(id)
     log(`settled release ${e.transactionHash}: ${hash}`)
   }
 }
@@ -150,6 +166,15 @@ async function trims() {
   }
 }
 
+const feedAbi = parseAbi(['function update(bytes data)', 'function latest() view returns (uint256 price, uint256 at)', ...errors])
+const HEARTBEAT = 20 * 60
+
+async function heartbeat() {
+  const [, at] = await read(where.feed, feedAbi, 'latest')
+  if (Date.now() / 1000 - Number(at) < HEARTBEAT) return
+  await write(where.feed, feedAbi, 'update', [(await price()).update])
+}
+
 async function pass() {
   await zec.sync()
   await zec.enhance()
@@ -157,6 +182,7 @@ async function pass() {
   await payments()
   await releases()
   await trims()
+  await heartbeat()
 }
 
 const every = Number(process.argv.find((a) => a.startsWith('--every='))?.slice(8) ?? 0)

@@ -7,7 +7,9 @@ import {PostedFeed} from "../src/PostedFeed.sol";
 import {Staddle} from "../src/Staddle.sol";
 import {Desk} from "../src/Desk.sol";
 
-/// FIRST_PRICE (18 decimals), SIGNER and OPERATOR come from the environment.
+/// FIRST_PRICE (18 decimals), SIGNER, OPERATOR and ZCASH_FROM come from the environment.
+/// ZCASH_FROM is the Zcash height now: the desk ignores anything paid to it earlier, which
+/// belonged to a previous deployment.
 contract Deploy is Script {
     function run() external {
         vm.startBroadcast();
@@ -24,6 +26,7 @@ contract Deploy is Script {
         string memory o = "d";
         vm.serializeUint(o, "chainId", block.chainid);
         vm.serializeUint(o, "fromBlock", block.number);
+        vm.serializeUint(o, "zcashFrom", vm.envUint("ZCASH_FROM"));
         vm.serializeAddress(o, "dollar", address(dollar));
         vm.serializeAddress(o, "feed", address(feed));
         vm.serializeAddress(o, "staddle", address(staddle));
