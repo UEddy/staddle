@@ -86,7 +86,7 @@ footer { width: var(--page); margin: clamp(3.5rem, 7vw, 6rem) auto 0; padding: 1
 footer p { max-width: 52ch; }
 
 .band { background: var(--sky); border-bottom: var(--line); padding-top: 1.5rem; }
-.band .barn { margin-top: 0; height: clamp(18rem, 34vw, 27rem); }
+.band .barn { margin-top: 0; height: max(17rem, 31.76vw); }
 .band .barn-sum { font-size: 74px; }
 
 /* ---- working pages */
@@ -157,6 +157,7 @@ article + h2 { padding-top: 2rem; }
   .stands { border-left: 6px solid var(--rape); padding-left: 1rem !important; }
   tbody td:nth-child(2)::before { content: 'Here: '; color: var(--soft); }
   tbody td:nth-child(3)::before { content: 'With real money: '; color: var(--soft); }
+  .testnets { font-size: .875rem; padding-inline: .5rem; }
   .top { gap: .8rem; } .mark { font-size: 1.95rem; } .top nav { gap: .3rem .95rem; font-size: 1rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }

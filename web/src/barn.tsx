@@ -8,7 +8,7 @@ const LEGS = [-150, -52, 52, 150]
 
 /** The ground is the price of ZEC, the barn is what the money is worth, and the stones
  *  under it are the dollars, exactly as long as they have to be. */
-export function Barn({ prices, day, label, sub, centred }: { prices: number[]; day: number; label: string; sub?: string; centred?: boolean }) {
+export function Barn({ prices, day, label, sub, centred, tilt = 0 }: { prices: number[]; day: number; label: string; sub?: string; centred?: boolean; /** degrees, when only part is held */ tilt?: number }) {
   const id = useId()
   // Beside the words on a wide screen, in the middle on a narrow one.
   const [wide, setWide] = useState(() => matchMedia('(min-width: 60rem)').matches)
@@ -37,7 +37,7 @@ export function Barn({ prices, day, label, sub, centred }: { prices: number[]; d
 
   const shift = X - day * STEP
   return (
-    <svg className="barn" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`A barn on stone legs, level above uneven ground. ${label}`} preserveAspectRatio="xMidYMax slice">
+    <svg className="barn" viewBox={centred ? `-250 0 1700 ${H - 20}` : `0 0 ${W} ${H}`} role="img" aria-label={`A barn on stone legs, level above uneven ground. ${label}`} preserveAspectRatio="xMidYMax slice">
       <defs>
         <pattern id={`${id}b`} width="400" height="17" patternUnits="userSpaceOnUse" y="4">
           <path d="M0 16.2H400" stroke="#2f444f" strokeWidth="1.3" />
@@ -72,15 +72,17 @@ export function Barn({ prices, day, label, sub, centred }: { prices: number[]; d
         ))}
       </g>
 
-      <g stroke="#17252d" strokeWidth="5" strokeLinejoin="round">
-        <rect x={X - 206} y={FLOOR - 16} width="412" height="16" fill="#3a2a20" />
-        <rect x={X - 196} y={FLOOR - 142} width="392" height="126" fill="#17252d" />
-        <rect x={X - 196} y={FLOOR - 142} width="392" height="126" fill={`url(#${id}b)`} stroke="none" />
-        <path d={`M${X - 222} ${FLOOR - 136}L${X - 150} ${FLOOR - 236}H${X + 150}L${X + 222} ${FLOOR - 136}Z`} fill="#a8432f" />
-        <path d={`M${X - 222} ${FLOOR - 136}L${X - 150} ${FLOOR - 236}H${X + 150}L${X + 222} ${FLOOR - 136}Z`} fill={`url(#${id}t)`} stroke="none" />
+      <g transform={`rotate(${tilt} ${X} ${FLOOR})`}>
+        <g stroke="#17252d" strokeWidth="5" strokeLinejoin="round">
+          <rect x={X - 206} y={FLOOR - 16} width="412" height="16" fill="#3a2a20" />
+          <rect x={X - 196} y={FLOOR - 142} width="392" height="126" fill="#17252d" />
+          <rect x={X - 196} y={FLOOR - 142} width="392" height="126" fill={`url(#${id}b)`} stroke="none" />
+          <path d={`M${X - 222} ${FLOOR - 136}L${X - 150} ${FLOOR - 236}H${X + 150}L${X + 222} ${FLOOR - 136}Z`} fill="#a8432f" />
+          <path d={`M${X - 222} ${FLOOR - 136}L${X - 150} ${FLOOR - 236}H${X + 150}L${X + 222} ${FLOOR - 136}Z`} fill={`url(#${id}t)`} stroke="none" />
+        </g>
+        <text className="barn-sum" x={X} y={FLOOR - (sub ? 64 : 48)} textAnchor="middle">{label}</text>
+        {sub && <text className="barn-sub" x={X} y={FLOOR - 32} textAnchor="middle">{sub}</text>}
       </g>
-      <text className="barn-sum" x={X} y={FLOOR - (sub ? 64 : 48)} textAnchor="middle">{label}</text>
-      {sub && <text className="barn-sub" x={X} y={FLOOR - 32} textAnchor="middle">{sub}</text>}
     </svg>
   )
 }

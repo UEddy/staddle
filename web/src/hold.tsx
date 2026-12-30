@@ -134,7 +134,7 @@ export function Hold() {
   return (
     <>
     {holding && !trip && (
-      <div className="band"><Barn prices={ground} day={ground.length - 1} label={usd(total)} sub={`${Math.floor((keep.bet / keep.zec) * 100)}% held steady`} centred /></div>
+      <div className="band"><Barn prices={ground} day={ground.length - 1} label={usd(total)} sub={`${Math.floor((keep.bet / keep.zec) * 100)}% held steady`} centred tilt={(1 - Math.min(1, keep.bet / keep.zec)) * -5} /></div>
     )}
     <main className="work">
       {trip ? <Crossing trip={trip} market={market} />
