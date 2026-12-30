@@ -37,7 +37,7 @@ export function Barn({ prices, day, label, sub, centred, tilt = 0 }: { prices: n
 
   const shift = X - day * STEP
   return (
-    <svg className="barn" viewBox={centred ? `-250 0 1700 ${H - 20}` : `0 0 ${W} ${H}`} role="img" aria-label={`A barn on stone legs, level above uneven ground. ${label}`} preserveAspectRatio="xMidYMax slice">
+    <svg className="barn" viewBox={centred ? `-250 0 1700 ${H - 20}` : `0 0 ${W} ${H}`} role="img" aria-label={`A barn on stone legs, level above uneven ground. ${label}`} preserveAspectRatio={wide && !centred ? "xMidYMax meet" : "xMidYMax slice"}>
       <defs>
         <pattern id={`${id}b`} width="400" height="17" patternUnits="userSpaceOnUse" y="4">
           <path d="M0 16.2H400" stroke="#2f444f" strokeWidth="1.3" />

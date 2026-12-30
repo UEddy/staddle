@@ -49,7 +49,7 @@ button.quiet:disabled { color: var(--soft); }
 .hero-words { position: relative; z-index: 1; width: var(--page); margin: 0 auto; padding: clamp(1.5rem, 4vw, 3rem) 0 0; }
 .hero-words h1 { max-width: 12ch; }
 .hero-words p { max-width: 31ch; margin: 1.1rem 0 1.5rem; font-size: 1.1875rem; }
-.barn { display: block; width: 100%; height: clamp(22rem, 46vw, 41rem); margin-top: clamp(-27rem, -25vw, -9rem); }
+.barn { display: block; overflow: visible; width: 100%; height: clamp(22rem, 46vw, 41rem); margin-top: clamp(-27rem, -25vw, -9rem); }
 .barn-sum { font: 700 86px/1 var(--painted); fill: var(--chalk); }
 .barn-sub { font: 500 19px/1 var(--plain); fill: #a9bac3; }
 
@@ -85,7 +85,7 @@ td { width: 35%; }
 footer { width: var(--page); margin: clamp(3.5rem, 7vw, 6rem) auto 0; padding: 1.4rem 0 2.5rem; border-top: var(--line); font: 500 1.25rem/1.4 var(--read); }
 footer p { max-width: 52ch; }
 
-.band { background: var(--sky); border-bottom: var(--line); padding-top: 1.5rem; }
+.band { overflow: hidden; background: var(--sky); border-bottom: var(--line); padding-top: 1.5rem; }
 .band .barn { margin-top: 0; height: max(17rem, 31.76vw); }
 .band .barn-sum { font-size: 74px; }
 
