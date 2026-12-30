@@ -22,7 +22,7 @@ Cost: 0.20% of each swap with a free API key, 0.25% more without one ([fees](htt
 | Outside audit of about 330 lines | $25,000 to $100,000 is the usual range for a DeFi protocol, and one this small should sit low in it ([market reference](https://sherlock.xyz/post/smart-contract-audit-pricing-a-market-reference-for-2026)) |
 | Second look after fixes | $5,000 to $20,000 for each pass, same source |
 | Price feed | To be quoted by the provider |
-| First pool | At least twice what holders protect at the start. $20,000 in the pool lets $20,000 of ZEC stand behind bets at half the top rate when $10,000 is used |
+| First pool | $20,000 covers up to $20,000 of bets, which is about $40,000 held steady. It is lent, not spent, but it moves with ZEC |
 | Putting the contracts on BNB Chain | A few dollars of gas at most |
 
 ## The order of work
@@ -44,4 +44,4 @@ On $1,000 held steady for one trip out and back, that is about $0.50 for the bet
 
 - **Too few people on the rising side.** The app shows how much room is left and never promises more.
 - **Law.** A bet on a price is a derivative in many countries. That needs a lawyer before a public launch.
-- **Rounding out the silent case.** Holders who never answer are the weak spot. A real version needs messages that reach a phone.
+- **The silent case.** Holders who never answer are the weak spot. A real version needs messages that reach a phone.
