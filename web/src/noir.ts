@@ -29,7 +29,7 @@ export async function connect(): Promise<Connected> {
   await adapter.connect()
   const shielded = adapter.shieldedAddress
   if (!shielded) throw new Error('Noir didn’t share a shielded address. Unlock it and connect again.')
-  if (!shielded.startsWith('utest1')) throw new WrongNetwork('Noir is on the main network. Switch it to Testnet Mode in its settings, then connect again.')
+  if (!shielded.startsWith('utest1')) throw new WrongNetwork('Noir is on the main network. Turn on Testnet Mode under Settings, Developer Settings, then connect again.')
   return { shielded, balance: await balance() }
 }
 

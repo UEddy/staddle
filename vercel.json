@@ -1,5 +1,5 @@
 {
   "installCommand": "npm ci && npm ci --prefix web",
-  "buildCommand": "npm run build --prefix web",
+  "buildCommand": "VITE_SITE=https://$VERCEL_PROJECT_PRODUCTION_URL npm run build --prefix web",
   "outputDirectory": "web/dist"
 }

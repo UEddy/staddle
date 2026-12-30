@@ -163,7 +163,7 @@ function Start({ connect, busy, market }: { connect: () => void; busy: string | 
       <h1>Hold some ZEC steady</h1>
       <p className="lead">You need Noir Wallet in Testnet Mode and a little free test ZEC. There is nothing else to install and no BNB to buy.</p>
       <ol className="prep">
-        <li><a href={noir.NOIR_STORE}>Add Noir Wallet</a> to your browser, then choose Testnet Mode in its settings.</li>
+        <li><a href={noir.NOIR_STORE}>Add Noir Wallet</a> to your browser, then turn on Testnet Mode under Settings, Developer Settings.</li>
         <li>Copy your shielded address and <a href={network.faucetZec}>ask the faucet for test ZEC</a>. It gives 0.125 a day.</li>
         <li>Connect. Noir asks you to sign once, which makes the key to your dollar half. The key is never stored.</li>
       </ol>

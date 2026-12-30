@@ -48,6 +48,12 @@ The last row is the weak spot. Someone who never looks while ZEC triples loses m
 - **On chain:** the app's Proof page lists a full round trip and a rehearsal of ZEC's August climb, with every transaction. It also ties a Zcash payment to its entry on BNB Chain from the payment's secret.
 - **Contracts:** addresses are in [contracts/deployments/97.json](contracts/deployments/97.json).
 
+## Trying it
+
+1. Add [Noir Wallet](https://chromewebstore.google.com/detail/noir-wallet/mfoghjbpfanobmnoemoepenjjcmfpmdn) to Chrome and turn on Testnet Mode under Settings, Developer Settings.
+2. Ask the [faucet](https://faucet.testnet.valargroup.dev) for test ZEC. It gives 0.125 a day, and it can be spent after about ten confirmations.
+3. Open the app, connect, and choose how much to hold steady.
+
 ## Running it
 
 You need Node 22.13 or later. Foundry is needed for the contracts, and [zcash-devtool](https://github.com/zcash/zcash-devtool) for the desk.
@@ -67,6 +73,10 @@ SIGNER=0x… OPERATOR=0x… ZCASH_FROM=<Zcash testnet height> FIRST_PRICE=<dolla
 ```
 
 Then start a desk from its test phrase with `desk/run.sh`; the variables it reads are listed at the top. Put its shielded address in `shared/network.json`. To hold from a terminal instead of the app, use `desk/holder.mjs`.
+
+## Building on it
+
+A wallet or a shop can offer this with one shielded payment and one signature, and no code from our app. See [docs/integrate.md](docs/integrate.md).
 
 ## Where things are
 
