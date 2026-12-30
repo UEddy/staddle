@@ -6,8 +6,9 @@ libs = ["lib"]
 solc_version = "0.8.30"
 evm_version = "cancun"
 optimizer = true
+via_ir = true
 optimizer_runs = 2000
-fs_permissions = [{ access = "read-write", path = "./" }]
+fs_permissions = [{ access = "read-write", path = "../" }]
 remappings = ["@openzeppelin/contracts/=lib/openzeppelin/contracts/", "forge-std/=lib/forge-std/src/"]
 
 [fuzz]

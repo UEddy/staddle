@@ -50,10 +50,12 @@ export class ZcashWallet {
   }
 
   async send(address, zat, memo) {
-    const out = await this.cmd('send', '-i', this.identity, '-s', this.server, '--address', address, '--value', String(zat), '--memo', memo)
-    const id = out.match(/\b[0-9a-f]{64}\b/)
-    if (!id) throw new Error(`send gave no transaction id: ${out.slice(-300)}`)
-    return id[0]
+    const before = new Set(this.sent().map((s) => s.txid))
+    await this.cmd('send', '-i', this.identity, '-s', this.server, '--address', address, '--value', String(zat), '--memo', memo)
+    // The tool prints other transactions' ids as well, so ask the wallet itself.
+    const made = this.sent().find((s) => !before.has(s.txid) && s.memo === memo && s.zat === BigInt(zat))
+    if (!made) throw new Error('The payment is not in the wallet after sending.')
+    return made.txid
   }
 }
 

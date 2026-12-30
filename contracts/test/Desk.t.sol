@@ -36,10 +36,9 @@ contract DeskTest is Base {
         desk.payHold(receipt, ann, 1e18, 500e18, d, sig, "");
         assertEq(_bet(ann), 1e18);
         vm.expectRevert(Desk.AlreadyUsed.selector);
-        desk.payRefill(receipt, ann, 500e18, "");
-        desk.payRefill(keccak256("second"), ann, 100e18, "");
+        desk.payHold(receipt, ann, 1e18, 500e18, d, sig, "");
         vm.stopPrank();
-        assertApproxEqAbs(_now(ann), 599.5e18, 1e6);
+        assertApproxEqAbs(_now(ann), 499.5e18, 1e6);
     }
 
     function test_round_trip_leaves_no_dollars_at_the_desk() public {

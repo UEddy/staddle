@@ -63,17 +63,6 @@ contract Desk {
         emit PaidIn(owner, receipt, dollars);
     }
 
-    /// @notice Shielded ZEC arrived to refill a keep.
-    function payRefill(bytes32 receipt, address owner, uint256 dollars, bytes calldata priceUpdate)
-        external
-        onlyOperator
-    {
-        _spend(receipt);
-        dollar.mint(address(this), dollars);
-        staddle.refill(owner, dollars, priceUpdate);
-        emit PaidIn(owner, receipt, dollars);
-    }
-
     /// @notice Shielded ZEC was sent back for dollars that a release paid to this desk.
     function settle(bytes32 releaseId, address owner, bytes32 receipt, uint256 dollars) external onlyOperator {
         if (returned[releaseId] != 0) revert AlreadyUsed();

@@ -1,7 +1,6 @@
-// A holder without the app: the same three moves from a terminal, with a zcash-devtool
+// A holder without the app: the same moves from a terminal, with a zcash-devtool
 // wallet for the shielded side and a throwaway key for BNB testnet.
 //   node desk/holder.mjs hold <ZEC to pay in> <ZEC kept shielded>
-//   node desk/holder.mjs refill <ZEC to pay in>
 //   node desk/holder.mjs release
 //   node desk/holder.mjs look
 import fs from 'node:fs'
@@ -9,7 +8,7 @@ import { randomBytes } from 'node:crypto'
 import { createPublicClient, createWalletClient, http, parseAbi, formatUnits, parseUnits } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { bscTestnet } from 'viem/chains'
-import { domain, encodeHold, encodeRefill, receipt, toWad, types } from '../shared/order.mjs'
+import { domain, encode, receipt, toWad, types } from '../shared/order.mjs'
 import { marketPrice, signPrice } from '../shared/price.mjs'
 import { ZcashWallet } from './wallet.mjs'
 
@@ -35,12 +34,9 @@ if (what === 'hold') {
     domain: domain(where.staddle, where.chainId), types, primaryType: 'Hold',
     message: { owner: me.address, zec: toWad(keep), nonce: await get('nonces', [me.address]), deadline }
   })
-  const memo = encodeHold({ owner: me.address, zec: keep, deadline, secret, signature, returnTo: env('RETURN_TO') })
+  const memo = encode({ owner: me.address, zec: keep, deadline, secret, signature, returnTo: env('RETURN_TO') })
   const txid = await zec.send(env('DESK_ADDRESS'), pay, memo)
   console.log({ txid, secret, receipt: receipt(txid, secret), memoLength: memo.length })
-} else if (what === 'refill') {
-  const txid = await zec.send(env('DESK_ADDRESS'), parseUnits(a, 8), encodeRefill({ owner: me.address, secret }))
-  console.log({ txid, secret, receipt: receipt(txid, secret) })
 } else if (what === 'release') {
   const signature = await me.signTypedData({
     domain: domain(where.staddle, where.chainId), types, primaryType: 'Release',

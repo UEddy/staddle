@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import { createPublicClient, createWalletClient, http, parseAbi, parseAbiItem, BaseError } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { bscTestnet } from 'viem/chains'
-import { decode, HOLD, receipt, releaseId, toWad } from '../shared/order.mjs'
+import { decode, receipt, releaseId, toWad } from '../shared/order.mjs'
 import { marketPrice, signPrice } from '../shared/price.mjs'
 import { ZcashWallet } from './wallet.mjs'
 
@@ -28,13 +28,12 @@ const CONFIRMATIONS = Number(env('CONFIRMATIONS', '3'))
 /** Half a percent each way, what a real swap roughly costs, so the app doesn't flatter itself. */
 const SPREAD_BPS = 50n
 const MIN_ZAT = 100_000n
-const NETWORK_FEE = 20_000n
+const NETWORK_FEE = 10_000n
 const LOG_SPAN = 40_000n
 
 const errors = ['error AlreadyUsed()', 'error OnlyOperator()', 'error Expired()', 'error BadSignature()', 'error StalePrice()', 'error NothingHeld()', 'error NotLow()', 'error Zero()', 'error JumpTooBig()', 'error TooOld()', 'error FromTheFuture()', 'error WrongSigner()']
 const deskAbi = parseAbi([
   'function payHold(bytes32 receipt, address owner, uint256 zec, uint256 dollars, uint256 deadline, bytes sig, bytes priceUpdate)',
-  'function payRefill(bytes32 receipt, address owner, uint256 dollars, bytes priceUpdate)',
   'function settle(bytes32 releaseId, address owner, bytes32 receipt, uint256 dollars)',
   'function refuse(bytes32 receipt)',
   'function used(bytes32) view returns (bool)',
@@ -78,7 +77,7 @@ async function payments() {
     const rec = receipt(p.txid, order.secret)
     if (await read(where.desk, deskAbi, 'used', [rec])) {
       // A refused order was sent back, so its address was never vouched for by an owner.
-      if (order.kind === HOLD && !refused.has(p.txid)) returnTo.set(order.owner, { address: order.returnTo, secret: order.secret })
+      if (!refused.has(p.txid)) returnTo.set(order.owner, { address: order.returnTo, secret: order.secret })
       continue
     }
     if (tip - p.height + 1 < CONFIRMATIONS) {
@@ -88,11 +87,9 @@ async function payments() {
     const now = await price()
     const dollars = ((toWad(p.zat) * now.price) / 10n ** 18n * (10_000n - SPREAD_BPS)) / 10_000n
     try {
-      const hash = order.kind === HOLD
-        ? await write(where.desk, deskAbi, 'payHold', [rec, order.owner, toWad(order.zec), dollars, order.deadline, order.signature, now.update])
-        : await write(where.desk, deskAbi, 'payRefill', [rec, order.owner, dollars, now.update])
-      if (order.kind === HOLD) returnTo.set(order.owner, { address: order.returnTo, secret: order.secret })
-      log(`${order.kind === HOLD ? 'hold' : 'refill'} for ${order.owner} from ${p.txid}: ${hash}`)
+      const hash = await write(where.desk, deskAbi, 'payHold', [rec, order.owner, toWad(order.zec), dollars, order.deadline, order.signature, now.update])
+      returnTo.set(order.owner, { address: order.returnTo, secret: order.secret })
+      log(`hold for ${order.owner} from ${p.txid}: ${hash}`)
     } catch (e) {
       if (!HOPELESS.has(why(e))) throw e
       await sendBack(p, order, rec, why(e))
@@ -104,10 +101,8 @@ const refusal = (txid) => `Staddle returned your payment ${txid}`
 let refused = new Set()
 
 async function sendBack(p, order, rec, reason) {
-  const to = order.returnTo ?? returnTo.get(order.owner)?.address
-  if (!to) return log(`payment ${p.txid} can't be used (${reason}) and names no return address`)
   if (!refused.has(p.txid)) {
-    const id = await zec.send(to, p.zat - NETWORK_FEE, refusal(p.txid))
+    const id = await zec.send(order.returnTo, p.zat - NETWORK_FEE, refusal(p.txid))
     refused.add(p.txid)
     log(`sent ${p.txid} back (${reason}) in ${id}`)
   }
