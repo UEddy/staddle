@@ -1,0 +1,53 @@
+{
+  "staddle": "0xaa9cc45b409317b3b0b96f9858154756ff89115f",
+  "feed": "0x80a994b91bbd563fd5d7dc82e2efb32cb868eea5",
+  "dollar": "0x99f71d74e37745ae7172973a02d008b1c1bce4e0",
+  "owner": "0x6Fcc0216cf4EAe945aA4BaDeF5A68e0ca5c3A80a",
+  "steps": [
+    {
+      "what": "13 August, ZEC at $489.32: $500 of dollars put behind $500 of ZEC",
+      "chain": "bnb",
+      "tx": "0xadf4e0065b71b4ec18adf157e2b4ad8ae48f3f991afcefdd199b14a6bbc8872f"
+    },
+    {
+      "what": "21 August, ZEC at $734.37: price played back",
+      "chain": "bnb",
+      "tx": "0x04055e02b74778bdca372416648736d56b535d8197c107ac281ade1e4550162e"
+    },
+    {
+      "what": "A stranger shrinks the bet for a tip: 66% still covered, total $999.25",
+      "chain": "bnb",
+      "tx": "0xe889f63bfcdaf87417a69171d3c244b2c11947cc66ddbfadc7d6f9cb4122338a"
+    },
+    {
+      "what": "The owner answers and pays in 0.3414 ZEC: 100% covered again",
+      "chain": "bnb",
+      "tx": "0x3f7cdacd649315ecae5fd6ff24ba8025be116514396baa1e3dce15fb5e28417f"
+    },
+    {
+      "what": "6 September, ZEC at $1227.11: price played back",
+      "chain": "bnb",
+      "tx": "0x73424667fc656c81670b0b8f9f57b632f37e771a0d939b5d9299792e0de05f1b"
+    },
+    {
+      "what": "A stranger shrinks the bet for a tip: 39% still covered, total $998.74",
+      "chain": "bnb",
+      "tx": "0x366a87a40c200c64dc6063af5d2ca5e2f3ddff51e7ceebc8001fd02d70b994d0"
+    },
+    {
+      "what": "The owner answers and pays in 0.2733 ZEC: 100% covered again",
+      "chain": "bnb",
+      "tx": "0xd1a342aa4f4d0dfe710c676b95c796a5d966b0b52ee32fb82a5287e567272a81"
+    },
+    {
+      "what": "29 December, ZEC at $865.15: price played back",
+      "chain": "bnb",
+      "tx": "0x919f2a07a8fc9391b5785e9c20a2d78b2180931fbb40d13c0050549608c631b0"
+    },
+    {
+      "what": "Switched off. $646.50 and 0.4069 ZEC, together $998.57",
+      "chain": "bnb",
+      "tx": "0xa0fe48475d110020c1982efb833d45010df18a9d2c518246b4ff9a1bc69aeeb0"
+    }
+  ]
+}

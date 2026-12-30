@@ -8,7 +8,7 @@ const LEGS = [-150, -52, 52, 150]
 
 /** The ground is the price of ZEC, the barn is what the money is worth, and the stones
  *  under it are the dollars, exactly as long as they have to be. */
-export function Barn({ prices, day, label, sub }: { prices: number[]; day: number; label: string; sub?: string }) {
+export function Barn({ prices, day, label, sub, centred }: { prices: number[]; day: number; label: string; sub?: string; centred?: boolean }) {
   const id = useId()
   // Beside the words on a wide screen, in the middle on a narrow one.
   const [wide, setWide] = useState(() => matchMedia('(min-width: 60rem)').matches)
@@ -18,7 +18,7 @@ export function Barn({ prices, day, label, sub }: { prices: number[]; day: numbe
     q.addEventListener('change', go)
     return () => q.removeEventListener('change', go)
   }, [])
-  const X = wide ? 790 : W / 2
+  const X = wide && !centred ? 790 : W / 2
   const { line, height } = useMemo(() => {
     const lo = Math.log(Math.min(...prices)), hi = Math.log(Math.max(...prices))
     const smooth = prices.map((_, i) => {

@@ -3,6 +3,8 @@ import { toHex, type Address, type Hex, type PrivateKeyAccount } from 'viem'
 import { domain, encode, receipt, releaseId, toWad, types } from '../../shared/order.mjs'
 import { at, bnbTx, client, deskAbi, feedAbi, getPrice, network, relayRelease, short, staddleAbi, usd, wad, zec, zecTx } from './chain'
 import * as noir from './noir'
+import { Barn } from './barn'
+import replay from '../../data/replay.json'
 
 const SWAP = 0.005
 const MIN_PAY = 0.001
@@ -127,7 +129,13 @@ export function Hold() {
   })
 
   const holding = keep && keep.zec > 0
+  const total = keep && market ? keep.zec * market.price + keep.dollars : 0
+  const ground = market ? [...past, market.price] : past
   return (
+    <>
+    {holding && !trip && (
+      <div className="band"><Barn prices={ground} day={ground.length - 1} label={usd(total)} sub={`${Math.floor((keep.bet / keep.zec) * 100)}% held steady`} centred /></div>
+    )}
     <main className="work">
       {trip ? <Crossing trip={trip} market={market} />
         : !wallet || !key ? <Start connect={connect} busy={busy} market={market} />
@@ -141,8 +149,11 @@ export function Hold() {
         </p>
       )}
     </main>
+    </>
   )
 }
+/** The last weeks of real prices, for the ground under the barn. */
+const past = (replay.answers.days as number[][]).slice(-150).map((d) => d[1] / 100)
 /** keccak256("Released(address,address,uint256,uint256)") */
 const RELEASED = '29e9bc035f01bfa0da19263257dbbaeb34bf6c9c780d975b99cb802aecfcf1a2'
 
@@ -202,7 +213,6 @@ const nextRate = (m: Market, bet: number) => {
 
 function Holding({ keep, market, wallet, payIn, release, busy, owner }: { keep: Keep; market: Market; wallet: noir.Connected; payIn: (pay: number, left: number) => void; release: () => void; busy: string | null; owner: Address }) {
   const zecPart = keep.zec * market.price
-  const total = zecPart + keep.dollars
   const cover = keep.bet / keep.zec
   const behind = keep.dollars / (keep.bet * market.price || 1)
   // Back to half and half, counting what the swap takes.
@@ -212,8 +222,7 @@ function Holding({ keep, market, wallet, payIn, release, busy, owner }: { keep: 
   const back = Math.max(0, (keep.dollars / market.price) * (1 - SWAP) - 0.0001)
   return (
     <section>
-      <h1>{cover > 0.995 ? 'Holding steady' : `${Math.floor(cover * 100)}% held steady`}</h1>
-      <p className="sum">{usd(total)}</p>
+      <h1>{cover > 0.995 ? 'Holding steady' : 'Partly steady'}</h1>
       <Halves zecPart={zecPart} dollarPart={keep.dollars} zecWords={`${zec(keep.zec)} ZEC in your own wallet`} dollarWords="on BNB Chain, behind it" />
       {gone && <p className="said bad">Your wallet shows {zec(wallet.balance)} spendable ZEC, less than the {zec(keep.zec)} held steady. If you spent some, switch off and start again so the bet matches what you have.</p>}
       {topUp && (

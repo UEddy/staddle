@@ -1,5 +1,8 @@
+import { useState } from 'react'
+import { isHex } from 'viem'
+import { receipt } from '../../shared/order.mjs'
 import record from '../../data/proof/runs.json'
-import { bnbTx, network, short, zecTx, at } from './chain'
+import { at, bnbTx, client, deskAbi, network, short, zecTx } from './chain'
 
 interface Step { what: string; chain: string; tx: string; secret?: string }
 const runs = record as { title: string; about: string; steps: Step[] }[]
@@ -9,8 +12,8 @@ export function Proof() {
     <main className="work wide">
       <section>
         <h1>Check it yourself</h1>
-        <p className="lead">Real payments on Zcash testnet and BNB testnet. On the Zcash side an explorer shows that something happened and nothing more, which is the point. The secret beside each one is what ties it to its entry on BNB Chain; we publish ours so you can check, and yours never leaves your browser.</p>
-        {runs.map((r) => (
+        <p className="lead">Real payments on Zcash testnet and BNB testnet. On the Zcash side an explorer shows that something happened and nothing more, which is the point. A secret inside the payment ties it to its entry on BNB Chain. We publish ours below so you can check. Yours is known to you and the desk alone.</p>
+        {runs.map((r, i) => (
           <article key={r.title}>
             <h2>{r.title}</h2>
             <p>{r.about}</p>
@@ -19,10 +22,10 @@ export function Proof() {
                 <li key={s.tx} className={s.chain}>
                   <span className="what">{s.what}</span>
                   <a href={s.chain === 'zcash' ? zecTx(s.tx) : bnbTx(s.tx)}>{s.chain === 'zcash' ? 'Zcash' : 'BNB Chain'} {short(s.tx)}</a>
-                  {s.secret && <code>secret {s.secret}</code>}
                 </li>
               ))}
             </ol>
+            {i === 0 && <Check first={r.steps[0]} />}
           </article>
         ))}
         <h2>The contracts</h2>
@@ -33,5 +36,35 @@ export function Proof() {
         </ul>
       </section>
     </main>
+  )
+}
+
+/** Ties a Zcash payment to its entry on BNB Chain, or shows that it has none. */
+function Check({ first }: { first: Step }) {
+  const [tx, setTx] = useState(first.tx)
+  const [secret, setSecret] = useState(first.secret ?? '')
+  const [answer, setAnswer] = useState<{ good: boolean; words: string } | null>(null)
+  const go = async () => {
+    const id = tx.trim().toLowerCase(), s = secret.trim().toLowerCase()
+    if (!/^[0-9a-f]{64}$/.test(id) || !isHex(s) || s.length !== 34)
+      return setAnswer({ good: false, words: 'A Zcash transaction id has 64 characters. The secret has 34 and starts with 0x.' })
+    try {
+      const rec = receipt(id, s)
+      const known = await client.readContract({ address: at.desk, abi: deskAbi, functionName: 'used', args: [rec] })
+      setAnswer(known
+        ? { good: true, words: `They match. Together they make the receipt ${short(rec)}, which the desk contract has on record.` }
+        : { good: false, words: 'No match. The desk contract has no record made from these two.' })
+    } catch {
+      setAnswer({ good: false, words: 'BNB testnet didn’t answer. Try again.' })
+    }
+  }
+  return (
+    <form className="check" onSubmit={(e) => { e.preventDefault(); go() }}>
+      <h3>Does this Zcash payment belong to that entry?</h3>
+      <label>Zcash transaction id <input spellCheck={false} value={tx} onChange={(e) => { setTx(e.target.value); setAnswer(null) }} /></label>
+      <label>Its secret <input spellCheck={false} value={secret} onChange={(e) => { setSecret(e.target.value); setAnswer(null) }} /></label>
+      <button>Check on BNB testnet</button>
+      {answer && <p className={answer.good ? 'said' : 'said bad'} role="status">{answer.words}</p>}
+    </form>
   )
 }

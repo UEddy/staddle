@@ -1,0 +1,39 @@
+# The test desk, for as long as the test site is up. It runs only while the repository
+# variable DESK is "on". The keys are throwaway test-network keys, kept as secrets.
+name: Test desk
+on:
+  schedule: [{ cron: '*/10 * * * *' }]
+  workflow_dispatch:
+concurrency: { group: desk, cancel-in-progress: false }
+permissions: { contents: read }
+env:
+  DEVTOOL: 952200c305d68a05402a2ae5b5c628ee76e63194
+jobs:
+  desk:
+    if: vars.DESK == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - id: tool
+        uses: actions/cache@v4
+        with: { path: ~/zcash-devtool, key: 'devtool-${{ env.DEVTOOL }}' }
+      - if: steps.tool.outputs.cache-hit != 'true'
+        run: cargo install --git https://github.com/zcash/zcash-devtool --rev "$DEVTOOL" --locked --root "$RUNNER_TEMP/t" && cp "$RUNNER_TEMP/t/bin/zcash-devtool" ~/zcash-devtool
+      - uses: actions/cache@v4
+        with: { path: desk.enc, key: 'desk-${{ github.run_id }}', restore-keys: desk- }
+      - name: Passes
+        env:
+          ZCASH_MNEMONIC: ${{ secrets.ZCASH_MNEMONIC }}
+          OPERATOR_KEY: ${{ secrets.OPERATOR_KEY }}
+          SIGNER_KEY: ${{ secrets.SIGNER_KEY }}
+          STATE_KEY: ${{ secrets.STATE_KEY }}
+        run: |
+          export ZCASH_DEVTOOL=~/zcash-devtool
+          # The saved wallet holds viewing keys, so it is sealed before it goes in the cache.
+          [ -f desk.enc ] && openssl enc -d -aes-256-cbc -pbkdf2 -pass env:STATE_KEY -in desk.enc | tar xz || rm -rf .desk
+          desk/run.sh
+          tar cz .desk | openssl enc -aes-256-cbc -pbkdf2 -pass env:STATE_KEY -out desk.enc

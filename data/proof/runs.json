@@ -3,11 +3,84 @@
     "title": "Out and back through the app, 30 December 2026",
     "about": "Half of $115 crossed as shielded ZEC, stood behind the other half, and came home. In all, 0.0609545 test ZEC went out and 0.0601710 came back.",
     "steps": [
-      { "what": "Shielded ZEC paid to the desk, with the order in its memo", "chain": "zcash", "tx": "c587373da363f337a410ab772838f207478a4dffccabd88de5938bba2283c41a" },
-      { "what": "Dollars put behind the ZEC that stayed", "chain": "bnb", "tx": "0x4b413f271f5892fb57595ed09df6635fc538ddae4432c788cb77781c91720156" },
-      { "what": "Switched off with a signature; the bet closes", "chain": "bnb", "tx": "0x921bc4e4a07f614253262045eb1e5606159810eb981a9fbed4aca002b31284be" },
-      { "what": "Shielded ZEC sent back", "chain": "zcash", "tx": "f2b9d9694958102aad9d94add72a979b7a2f8986c9fc1a17dd9a42a8b2aa5451" },
-      { "what": "The desk settles the release", "chain": "bnb", "tx": "0x7e08505050224c474c08f4e2124dbab1a7c5f5bbfd6aa9991acd98a889d9a88e" }
+      {
+        "what": "Shielded ZEC paid to the desk, with the order in its memo",
+        "chain": "zcash",
+        "tx": "c587373da363f337a410ab772838f207478a4dffccabd88de5938bba2283c41a",
+        "secret": "0x774cb33fc4bc84ffa542d95d96368bab"
+      },
+      {
+        "what": "Dollars put behind the ZEC that stayed",
+        "chain": "bnb",
+        "tx": "0x4b413f271f5892fb57595ed09df6635fc538ddae4432c788cb77781c91720156"
+      },
+      {
+        "what": "Switched off with a signature; the bet closes",
+        "chain": "bnb",
+        "tx": "0x921bc4e4a07f614253262045eb1e5606159810eb981a9fbed4aca002b31284be"
+      },
+      {
+        "what": "Shielded ZEC sent back",
+        "chain": "zcash",
+        "tx": "f2b9d9694958102aad9d94add72a979b7a2f8986c9fc1a17dd9a42a8b2aa5451",
+        "secret": "0x774cb33fc4bc84ffa542d95d96368bab"
+      },
+      {
+        "what": "The desk settles the release",
+        "chain": "bnb",
+        "tx": "0x7e08505050224c474c08f4e2124dbab1a7c5f5bbfd6aa9991acd98a889d9a88e"
+      }
+    ]
+  },
+  {
+    "title": "Rehearsal: ZEC climbs and the owner is slow to answer",
+    "about": "ZEC more than doubled in the weeks after 13 August 2026. We played those prices into a practice copy of the same contracts, so the shrinking rule could be seen working on chain. Prices are Kraken’s real daily closes, played back in minutes, so the pool’s yearly rate barely counts here, and swap costs are left out.",
+    "steps": [
+      {
+        "what": "13 August, ZEC at $489.32: $500 of dollars put behind $500 of ZEC",
+        "chain": "bnb",
+        "tx": "0xadf4e0065b71b4ec18adf157e2b4ad8ae48f3f991afcefdd199b14a6bbc8872f"
+      },
+      {
+        "what": "21 August, ZEC at $734.37: price played back",
+        "chain": "bnb",
+        "tx": "0x04055e02b74778bdca372416648736d56b535d8197c107ac281ade1e4550162e"
+      },
+      {
+        "what": "A stranger shrinks the bet for a tip: 66% still covered, total $999.25",
+        "chain": "bnb",
+        "tx": "0xe889f63bfcdaf87417a69171d3c244b2c11947cc66ddbfadc7d6f9cb4122338a"
+      },
+      {
+        "what": "The owner answers and pays in 0.3414 ZEC: 100% covered again",
+        "chain": "bnb",
+        "tx": "0x3f7cdacd649315ecae5fd6ff24ba8025be116514396baa1e3dce15fb5e28417f"
+      },
+      {
+        "what": "6 September, ZEC at $1227.11: price played back",
+        "chain": "bnb",
+        "tx": "0x73424667fc656c81670b0b8f9f57b632f37e771a0d939b5d9299792e0de05f1b"
+      },
+      {
+        "what": "A stranger shrinks the bet for a tip: 39% still covered, total $998.74",
+        "chain": "bnb",
+        "tx": "0x366a87a40c200c64dc6063af5d2ca5e2f3ddff51e7ceebc8001fd02d70b994d0"
+      },
+      {
+        "what": "The owner answers and pays in 0.2733 ZEC: 100% covered again",
+        "chain": "bnb",
+        "tx": "0xd1a342aa4f4d0dfe710c676b95c796a5d966b0b52ee32fb82a5287e567272a81"
+      },
+      {
+        "what": "29 December, ZEC at $865.15: price played back",
+        "chain": "bnb",
+        "tx": "0x919f2a07a8fc9391b5785e9c20a2d78b2180931fbb40d13c0050549608c631b0"
+      },
+      {
+        "what": "Switched off. $646.50 and 0.4069 ZEC, together $998.57",
+        "chain": "bnb",
+        "tx": "0xa0fe48475d110020c1982efb833d45010df18a9d2c518246b4ff9a1bc69aeeb0"
+      }
     ]
   }
 ]
