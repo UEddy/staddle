@@ -1,0 +1,6 @@
+{"date":"2026-12-30","contracts":"first deployment","steps":[
+{"what":"0.06 TAZ sent shielded, order in the memo","chain":"zcash","tx":"882bb50743a063764d266967910f28d36b7c4bb6f52dcf12505355d628d61b84"},
+{"what":"dollars in, bet opened","chain":"bnb","tx":"0x60ec53cae02cc5ad6464c32711a62b0fa6b0ff7ccb294ab58a6279bef0ec5112"},
+{"what":"released with a signature","chain":"bnb","tx":"0x81ff3a0f65e14ac91430425e80fc2afc57be3c9fc6e7a7fd4a238bbbe58bda8d"},
+{"what":"0.05742893 TAZ sent back shielded","chain":"zcash","tx":"c1ca83138e59abee60e9e82ab31fa6d091e51091faad445b1f3b9d32c6ca2ea5"},
+{"what":"release settled","chain":"bnb","tx":"0x0a0f7604f9685a22c318933900aaaadc2c38b6660962a6011bf7a4c591f8c90e"}]}
