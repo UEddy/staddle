@@ -1,0 +1,25 @@
+# Builds the wallet tool the test desk uses, at one fixed version, so the small server
+# doesn't have to. It runs only when this file changes.
+name: Wallet tool
+on:
+  push: { branches: [main], paths: [.github/workflows/tool.yml] }
+permissions: { contents: write }
+env:
+  REV: 952200c305d68a05402a2ae5b5c628ee76e63194
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - run: |
+          git clone -q https://github.com/zcash/zcash-devtool src && cd src && git checkout -q "$REV"
+          CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release --locked
+          mkdir ../out && cp target/release/zcash-devtool ../out/zcash-devtool-linux-x64
+          for f in LICENSE* COPYING*; do [ -f "$f" ] && cp "$f" "../out/zcash-devtool-$f"; done
+          cd ../out && sha256sum * | tee SHA256SUMS
+      - env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          tag="wallet-tool-${REV:0:7}"
+          gh release create "$tag" out/* --prerelease --latest=false --title "Wallet tool for the test desk" \
+            --notes "zcash-devtool built from its own source at $REV, for the test desk's server. For test networks." \
+            || gh release upload "$tag" out/* --clobber

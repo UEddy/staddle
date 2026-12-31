@@ -1,0 +1,21 @@
+[Unit]
+Description=Staddle: test desk
+After=network-online.target staddle-bridge.service
+Wants=network-online.target
+[Service]
+ExecStart=/opt/staddle/server/desk.sh
+EnvironmentFile=/etc/staddle/desk.env
+Environment=PULSE_FILE=/var/lib/staddle-public/pulse.json NODE_NO_WARNINGS=1 HOME=/var/lib/staddle
+User=staddle
+ProtectSystem=strict
+ReadWritePaths=/var/lib/staddle /var/lib/staddle-public
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+# A payment being made is allowed to finish.
+KillMode=mixed
+TimeoutStopSec=120
+Restart=always
+RestartSec=30
+[Install]
+WantedBy=multi-user.target

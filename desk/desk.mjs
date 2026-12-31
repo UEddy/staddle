@@ -185,14 +185,39 @@ async function pass() {
   await heartbeat()
 }
 
+/** The last pass, for anyone asking whether the desk is awake. */
+function pulse(words) {
+  if (process.env.PULSE_FILE) fs.writeFileSync(process.env.PULSE_FILE, JSON.stringify({ at: new Date().toISOString(), words }))
+}
+
+// A desk with other keys than the contracts name could take payments and never answer them.
+const mine = async () => {
+  const [o, s] = await Promise.all([
+    read(where.desk, parseAbi(['function operator() view returns (address)']), 'operator'),
+    read(where.feed, parseAbi(['function signer() view returns (address)']), 'signer')
+  ])
+  return o === operator.address && s === signer.address
+}
+
+let stopping = false
+process.on('SIGTERM', () => { stopping = true })
+
 const every = Number(process.argv.find((a) => a.startsWith('--every='))?.slice(8) ?? 0)
 do {
   try {
-    await pass()
-    log(`pass done at block ${zec.tip()}`)
+    if (await mine()) {
+      await pass()
+      log(`pass done at block ${zec.tip()}`)
+      pulse('awake')
+    } else {
+      log('these contracts name another desk')
+      pulse('waiting for contracts that name this desk')
+    }
   } catch (e) {
     log('pass failed:', e.shortMessage ?? e.message)
+    // Anyone can read this one, so it says what broke and never for whom.
+    pulse('last pass failed: ' + String(e.shortMessage ?? e.message).replace(/utest1[a-z0-9]+|(0x)?[0-9a-fA-F]{16,}|st1\.\S+/g, '…').slice(0, 400))
     if (!every) process.exitCode = 1
   }
-  if (every) await new Promise((r) => setTimeout(r, every * 1000))
-} while (every)
+  for (let s = 0; s < every && !stopping; s++) await new Promise((r) => setTimeout(r, 1000))
+} while (every && !stopping)

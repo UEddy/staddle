@@ -72,7 +72,9 @@ SIGNER=0x… OPERATOR=0x… ZCASH_FROM=<Zcash testnet height> FIRST_PRICE=<dolla
   forge script script/Deploy.s.sol --rpc-url bsc_testnet --broadcast --slow --private-key 0x…
 ```
 
-Then start a desk from its test phrase with `desk/run.sh`; the variables it reads are listed at the top. Put its shielded address in `shared/network.json`. To hold from a terminal instead of the app, use `desk/holder.mjs`.
+Then start a desk with `desk/run.sh`; the variables it reads are listed at the top. Put its shielded address in `shared/network.json`. To hold from a terminal instead of the app, use `desk/holder.mjs`.
+
+The live copy runs on one small server, set up from nothing by [server/cloud-init.sh](server/cloud-init.sh). The server makes its own test keys, publishes only their addresses at `/status`, takes no sign-ins, and follows the main branch.
 
 ## Building on it
 
@@ -87,6 +89,7 @@ A wallet or a shop can offer this with one shielded payment and one signature, a
 | `shared/order.mjs` | What travels inside the memo |
 | `desk/` | The test desk, its shielded wallet, and a bridge to a light-wallet server |
 | `web/` | The app |
+| `server/` | What turns an empty server into the live copy |
 | `api/` | Signed price, and the relay that saves holders from needing BNB |
 
 ## Limits

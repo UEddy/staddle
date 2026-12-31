@@ -1,0 +1,5 @@
+[Unit]
+Description=Staddle: take the latest version
+[Service]
+Type=oneshot
+ExecStart=/opt/staddle/server/update.sh
