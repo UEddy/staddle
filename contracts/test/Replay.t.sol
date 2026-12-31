@@ -53,9 +53,6 @@ contract ReplayTest is Base {
                 s.trim(ann, "");
                 r.trims++;
             }
-        } else if (!answers && _bet(ann) < r.zec) {
-            // As the price comes back down, the same dollars cover more. Anyone may say so.
-            s.refill(ann, 0, "");
         }
         uint256 w = _worth(r, price);
         if (w < r.lowest) r.lowest = w;

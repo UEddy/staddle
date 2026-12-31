@@ -12,7 +12,9 @@ Half of it stays as shielded ZEC in your own wallet. The other half crosses to B
 2. Noir sends one shielded payment. Your signed order travels inside its memo, along with the address your ZEC should come back to. Neither chain shows any of that.
 3. The desk reads the memo and puts dollars into the `Staddle` contract at your new BNB address. The contract opens the bet.
 4. If ZEC climbs far enough for the dollars to run low, the app asks you to pay in a little more. If you don't, anyone may shrink the bet for a small tip, so it never fails outright.
-5. You switch off with a signature. The bet closes, and shielded ZEC comes back to your wallet.
+5. You switch off with one more tiny shielded payment that carries your signed order. The bet closes, and shielded ZEC comes back to your wallet.
+
+The app talks to nobody but the two chains. There is no account, no server that sees you, and nothing to log.
 
 You need no BNB at any point.
 
@@ -25,7 +27,7 @@ You need no BNB at any point.
 | **Swapping ZEC for dollars** | **Stand-in.** Our own test desk. You trust it to pay out and to send ZEC back | NEAR Intents, which has no test network |
 | **The price of ZEC** | **Stand-in.** Kraken's public price signed by our key, with a limit on how far one update can move it | An independent price feed |
 
-The desk can't reach dollars that are already in the contract. The way from here to real money, with costs, is in [docs/real-money.md](docs/real-money.md).
+The desk can't reach dollars that are already in the contract. The two stand-ins can be handed to a new key when the test desk moves; the contract that holds the money has no such switch. The way from here to real money, with costs, is in [docs/real-money.md](docs/real-money.md).
 
 ## Who takes the other side
 
@@ -60,11 +62,11 @@ You need Node 22.13 or later. Foundry is needed for the contracts, and [zcash-de
 
 ```sh
 npm ci && npm test                      # order format
-cd contracts && forge test              # 30 tests, including the replay and the invariants
+cd contracts && forge test              # includes the price replay and the invariants
 cd ../web && npm ci && npm run dev      # the app, on the live test deployment
 ```
 
-The app's two small functions need keys: `SIGNER_KEY` signs prices and `RELAY_KEY` pays test gas for switching off. The deployed contracts accept only the original signer, so for a copy of your own, deploy first:
+The app is a static site and holds no keys. The deployed contracts accept only their own desk, so for a copy of your own, deploy first:
 
 ```sh
 cd contracts
@@ -74,7 +76,7 @@ SIGNER=0x… OPERATOR=0x… ZCASH_FROM=<Zcash testnet height> FIRST_PRICE=<dolla
 
 Then start a desk with `desk/run.sh`; the variables it reads are listed at the top. Put its shielded address in `shared/network.json`. To hold from a terminal instead of the app, use `desk/holder.mjs`.
 
-The live copy runs on one small server, set up from nothing by [server/cloud-init.sh](server/cloud-init.sh). The server makes its own test keys, publishes only their addresses at `/status`, takes no sign-ins, and follows the main branch.
+A desk that should stay awake can live on a very small server, set up from nothing by [server/cloud-init.sh](server/cloud-init.sh). The server makes its own test keys, publishes only their addresses, takes no sign-ins, and follows the main branch.
 
 ## Building on it
 
@@ -89,8 +91,7 @@ A wallet or a shop can offer this with one shielded payment and one signature, a
 | `shared/order.mjs` | What travels inside the memo |
 | `desk/` | The test desk, its shielded wallet, and a bridge to a light-wallet server |
 | `web/` | The app |
-| `server/` | What turns an empty server into the live copy |
-| `api/` | Signed price, and the relay that saves holders from needing BNB |
+| `server/` | What turns an empty server into the desk's home |
 
 ## Limits
 

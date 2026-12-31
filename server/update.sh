@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every few minutes: if the main branch moved, take it, build it and restart.
+# Every few minutes: if the main branch moved, take it and restart.
 set -euo pipefail
 exec 9> /run/staddle-update.lock
 flock -n 9 || exit 0

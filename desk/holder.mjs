@@ -5,11 +5,11 @@
 //   node desk/holder.mjs look
 import fs from 'node:fs'
 import { randomBytes } from 'node:crypto'
-import { createPublicClient, createWalletClient, http, parseAbi, formatUnits, parseUnits } from 'viem'
+import { createPublicClient, http, parseAbi, formatUnits, parseUnits } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { bscTestnet } from 'viem/chains'
-import { domain, encode, receipt, toWad, types } from '../shared/order.mjs'
-import { marketPrice, signPrice } from '../shared/price.mjs'
+import { domain, encode, encodeRelease, receipt, toWad, types } from '../shared/order.mjs'
+import { marketPrice } from '../shared/price.mjs'
 import { ZcashWallet } from './wallet.mjs'
 
 const env = (k, d) => process.env[k] ?? d ?? (() => { throw new Error(`${k} is not set`) })()
@@ -20,8 +20,7 @@ const pub = createPublicClient({ chain: bscTestnet, transport })
 const zec = new ZcashWallet({ bin: env('ZCASH_DEVTOOL', 'zcash-devtool'), dir: env('HOLDER_WALLET'), identity: env('HOLDER_IDENTITY'), server: env('ZCASH_SERVER', '127.0.0.1:9067') })
 const abi = parseAbi([
   'function nonces(address) view returns (uint256)',
-  'function worth(address owner, uint256 price) view returns (uint256 dollars, uint256 bet, uint256 zec)',
-  'function release(address owner, address to, uint256 deadline, bytes sig, bytes priceUpdate) returns (uint256)'
+  'function worth(address owner, uint256 price) view returns (uint256 dollars, uint256 bet, uint256 zec)'
 ])
 const get = (functionName, args) => pub.readContract({ address: where.staddle, abi, functionName, args })
 const [, , what, a, b] = process.argv
@@ -42,13 +41,9 @@ if (what === 'hold') {
     domain: domain(where.staddle, where.chainId), types, primaryType: 'Release',
     message: { owner: me.address, to: where.desk, nonce: await get('nonces', [me.address]), deadline }
   })
-  // The app hands this signature to its relay, so a holder needs no BNB for gas.
-  const relay = privateKeyToAccount(env('OPERATOR_KEY'))
-  const now = await signPrice(privateKeyToAccount(env('SIGNER_KEY')), where.feed, where.chainId, await marketPrice())
-  const hash = await createWalletClient({ chain: bscTestnet, transport, account: relay }).writeContract({
-    address: where.staddle, abi, functionName: 'release', args: [me.address, where.desk, deadline, signature, now.update]
-  })
-  console.log(hash, (await pub.waitForTransactionReceipt({ hash })).status)
+  // The desk carries the order out, so a holder needs no BNB for gas.
+  const txid = await zec.send(env('DESK_ADDRESS'), parseUnits('0.0001', 8), encodeRelease({ owner: me.address, deadline, secret, signature }))
+  console.log({ txid, secret })
 } else {
   const p = await marketPrice()
   const [dollars, bet, target] = await get('worth', [me.address, parseUnits(p, 18)])

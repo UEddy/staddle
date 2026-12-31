@@ -78,7 +78,6 @@ contract Staddle is ERC20, EIP712, ReentrancyGuard {
     uint256 private _ratedAt;
 
     event Held(address indexed owner, uint256 zec, uint256 bet, uint256 dollars, uint256 price);
-    event Refilled(address indexed owner, uint256 added, uint256 bet, uint256 dollars, uint256 price);
     event Trimmed(address indexed owner, address indexed by, uint256 bet, uint256 dollars, uint256 price, uint256 tip);
     event Released(address indexed owner, address indexed to, uint256 dollars, uint256 price);
     event Supplied(address indexed by, uint256 dollars, uint256 shares);
@@ -105,7 +104,8 @@ contract Staddle is ERC20, EIP712, ReentrancyGuard {
     // ------------------------------------------------------------------ holders
 
     /// @notice Start holding, or change how much ZEC is held steady. Whoever calls
-    /// pays the dollars in; the owner's signature says how much ZEC to cover.
+    /// pays the dollars in; the owner's signature says how much ZEC to cover. Only the
+    /// owner can make a bet grow: a stranger could otherwise grow and shrink it for tips.
     /// @dev Never reverts for lack of room: the money is already on its way, so the
     /// bet is opened as far as it can be and the rest is shown as uncovered.
     function hold(
@@ -124,16 +124,6 @@ contract Staddle is ERC20, EIP712, ReentrancyGuard {
         _take(k, dollars);
         _reach(k, price);
         emit Held(owner, zec, k.bet, k.dollars, price);
-    }
-
-    /// @notice Add dollars to a keep. Anyone may; the bet grows back as far as it can.
-    function refill(address owner, uint256 dollars, bytes calldata priceUpdate) external nonReentrant {
-        if (keeps[owner].zec == 0) revert NothingHeld();
-        uint256 price = _price(priceUpdate, false);
-        Keep storage k = _settle(owner, price);
-        _take(k, dollars);
-        _reach(k, price);
-        emit Refilled(owner, dollars, k.bet, k.dollars, price);
     }
 
     /// @notice Shrink a bet whose dollars are running low. Open to anyone, for a tip.

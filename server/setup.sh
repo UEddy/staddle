@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Turns a fresh Ubuntu 24.04 server into the Staddle site and its test desk. Safe to run
+# Turns a fresh Ubuntu 24.04 server into the home of Staddle's test desk. Safe to run
 # again: every step checks what is already there. Test networks only.
 set -euo pipefail
 NODE=v22.24.0
@@ -15,7 +15,7 @@ systemctl daemon-reload
 systemctl enable -q --now staddle-update.timer
 
 stage "memory to spare"
-if [ ! -f /swapfile ]; then fallocate -l 2G /swapfile; chmod 600 /swapfile; mkswap -q /swapfile; echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi
+if [ ! -f /swapfile ]; then fallocate -l 1G /swapfile; chmod 600 /swapfile; mkswap -q /swapfile; echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi
 swapon -a
 
 stage "node"
@@ -34,31 +34,22 @@ fi
 
 stage "accounts and folders"
 id staddle >/dev/null 2>&1 || useradd --system --home /nonexistent --shell /usr/sbin/nologin staddle
-id staddle-build >/dev/null 2>&1 || useradd --system --create-home --home /var/lib/staddle-build --shell /usr/sbin/nologin staddle-build
-install -d -m 700 /etc/staddle
 install -d -m 700 -o staddle -g staddle /var/lib/staddle
 install -d -m 755 -o staddle -g staddle /var/lib/staddle-public
 
-stage "build"
-"$app/server/build.sh"
-
-stage "keys"
-node "$app/server/keys.mjs" /etc/staddle /var/lib/staddle-public/public.json
+stage "libraries"
+npm ci --prefix "$app" --ignore-scripts --no-audit --no-fund --silent
 
 stage "firewall"
 ufw default deny incoming >/dev/null
 ufw allow 80/tcp >/dev/null
-ufw allow 443/tcp >/dev/null
 ufw --force enable >/dev/null
 # Nobody signs in to this server. Changes arrive from the repository.
 systemctl disable --now ssh.socket ssh.service 2>/dev/null || true
 
 stage "services"
-ip=$(curl -fsS --retry 5 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address)
-sed "s/HOST/${ip//./-}.sslip.io/" "$app/server/Caddyfile" > /etc/caddy/Caddyfile
-systemctl enable -q staddle-bridge staddle-desk staddle-web caddy
-systemctl restart staddle-bridge staddle-web
-systemctl restart --no-block staddle-desk
+systemctl enable -q staddle-bridge staddle-desk staddle-status
 systemctl stop staddle-progress 2>/dev/null || true
-systemctl restart caddy
+systemctl restart staddle-bridge staddle-status
+systemctl restart --no-block staddle-desk
 stage "ready"

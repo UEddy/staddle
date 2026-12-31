@@ -12,28 +12,20 @@ contract InvariantTest is Base {
     function setUp() public override {
         super.setUp();
         targetContract(address(this));
-        bytes4[] memory f = new bytes4[](8);
+        bytes4[] memory f = new bytes4[](7);
         f[0] = this.doHold.selector;
-        f[1] = this.doRefill.selector;
-        f[2] = this.doTrim.selector;
-        f[3] = this.doRelease.selector;
-        f[4] = this.doSupply.selector;
-        f[5] = this.doWithdraw.selector;
-        f[6] = this.doPrice.selector;
-        f[7] = this.doWait.selector;
+        f[1] = this.doTrim.selector;
+        f[2] = this.doRelease.selector;
+        f[3] = this.doSupply.selector;
+        f[4] = this.doWithdraw.selector;
+        f[5] = this.doPrice.selector;
+        f[6] = this.doWait.selector;
         targetSelector(FuzzSelector(address(this), f));
     }
 
     function doHold(uint256 w, uint256 zec, uint256 d) external {
         _hold(keys[w % 3], bound(zec, 1e10, 40e18), bound(d, 0, 20_000e18));
         opened++;
-    }
-
-    function doRefill(uint256 w, uint256 d) external {
-        address o = vm.addr(keys[w % 3]);
-        d = bound(d, 0, 5000e18);
-        dollar.mint(address(this), d);
-        s.refill(o, d, "");
     }
 
     function doTrim(uint256 w) external {

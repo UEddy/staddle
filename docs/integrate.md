@@ -8,7 +8,7 @@ One read. It needs the holder's BNB address and today's price with 18 decimals.
 
 ```js
 const [dollars, bet, zec] = await client.readContract({
-  address: '0x212b5a26C39c0212260211d3bF19390Ff355170a',
+  address: '0xC18f759BA87c9a63132Ced014c8316A20CB69067',
   abi: parseAbi(['function worth(address owner, uint256 price) view returns (uint256 dollars, uint256 bet, uint256 zec)']),
   functionName: 'worth',
   args: [owner, price]
@@ -41,7 +41,9 @@ await adapter.sendTransaction({ to: desk, amount: '0.05', memo, fundingSource: '
 
 To see that it landed, compute `receipt(txid, secret)` and ask the desk contract whether `used` is true for it. Only somebody who knows the secret can make that link.
 
-To switch off, sign `Release` with the same domain and call `release` from any address that has gas.
+To switch off, sign `Release` with the same domain, naming the desk contract as `to`, and send `encodeRelease({ owner, deadline, secret, signature })` in the memo of a payment of 0.0001 ZEC. The desk delivers it, so the holder needs no BNB. Anyone with gas can also call `release` directly.
+
+The price the contracts use is `latest()` on the feed. The test desk posts one every 75 seconds. An older one means that the desk is asleep, and orders wait until it wakes.
 
 Add more ZEC with the same three steps. The new `zec` replaces the old one, so sign the full amount that stays in the wallet afterwards.
 
@@ -56,6 +58,6 @@ Add more ZEC with the same three steps. The new `zec` replaces the old one, so s
 | `detect`, `connect` | Finding Noir Wallet and its shielded test address |
 | `getBalance` | Showing how much can be held steady, and noticing when the kept ZEC has been spent |
 | `signMessage` with `signingMode: 'derived'` | Making the BNB key, so there is no second wallet to look after |
-| `sendTransaction` with `fundingSource: 'shielded'` | The payment, with the order in its memo |
+| `sendTransaction` with `fundingSource: 'shielded'` | Both payments, with the order in the memo |
 
 All of it is in one file, [web/src/noir.ts](../web/src/noir.ts).

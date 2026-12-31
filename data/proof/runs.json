@@ -1,7 +1,45 @@
 [
   {
+    "title": "Out and back, 31 December 2026",
+    "about": "The live contracts, driven from a terminal. Both orders, to hold and to switch off, travelled inside shielded payments. In all, 0.03 test ZEC went out and 0.0296172 came back.",
+    "desk": "0xEAA75d6592A1D65Af60A7379ae6258671dA0c41f",
+    "steps": [
+      {
+        "what": "Shielded ZEC paid to the desk, with the order in its memo",
+        "chain": "zcash",
+        "tx": "f040c4a929d5eb6944da037ab45b88cabd2e6a631181a978abe6d2379f7f4860",
+        "secret": "0x305c0e99c5052842d198640bcc85b9d7"
+      },
+      {
+        "what": "Dollars put behind the ZEC that stayed",
+        "chain": "bnb",
+        "tx": "0x84534bac4477799d0a47471d606bec39673f38750923c4582ba2661d6783982f"
+      },
+      {
+        "what": "A second shielded payment, with the order to switch off",
+        "chain": "zcash",
+        "tx": "82f20730d4752a9089d3d0e413447ab37780345e7ff2682b7517e0d3c1edf847"
+      },
+      {
+        "what": "The bet closes",
+        "chain": "bnb",
+        "tx": "0x7fa87ed4bec8a822e2e46b2e5b8a0b5c2389a2e16b0627b7e9a5ecb17f33679b"
+      },
+      {
+        "what": "Shielded ZEC sent back",
+        "chain": "zcash",
+        "tx": "f8a5cd05f40dfdc6eb08188fd4fa3d93e39a1bafaf2e47a1528fcb991957f62b"
+      },
+      {
+        "what": "The desk settles the release",
+        "chain": "bnb",
+        "tx": "0xb827e02de41bba7b75fd79839fb83ede790900095fa6f339f30be47757de9964"
+      }
+    ]
+  },
+  {
     "title": "Out and back through the app, 30 December 2026",
-    "about": "Half of $115 crossed as shielded ZEC, stood behind the other half, and came home. In all, 0.0609545 test ZEC went out and 0.0601710 came back.",
+    "about": "Half of $115 crossed as shielded ZEC, stood behind the other half, and came home. In all, 0.0609545 test ZEC went out and 0.0601710 came back. An earlier version of the contracts, where switching off was a signature sent through our site.",
     "steps": [
       {
         "what": "Shielded ZEC paid to the desk, with the order in its memo",
@@ -30,7 +68,8 @@
         "chain": "bnb",
         "tx": "0x7e08505050224c474c08f4e2124dbab1a7c5f5bbfd6aa9991acd98a889d9a88e"
       }
-    ]
+    ],
+    "desk": "0xdD30f4a837522C1F8731eb0a06159596165EeDb8"
   },
   {
     "title": "Rehearsal: ZEC climbs and the owner is slow to answer",

@@ -48,8 +48,7 @@ contract StaddleTest is Base {
     function test_open_fee_goes_to_treasury_once() public {
         _start();
         assertEq(dollar.balanceOf(treasury), 0.5e18);
-        dollar.mint(address(this), 100e18);
-        s.refill(ann, 100e18, "");
+        _hold(annKey, 1e18, 100e18);
         assertEq(dollar.balanceOf(treasury), 0.5e18);
     }
 
@@ -81,12 +80,11 @@ contract StaddleTest is Base {
         s.trim(ann, "");
     }
 
-    function test_refill_brings_full_cover_back() public {
+    function test_paying_in_brings_full_cover_back() public {
         _start();
         feed.set(745e18);
         s.trim(ann, "");
-        dollar.mint(address(this), 400e18);
-        s.refill(ann, 400e18, "");
+        _hold(annKey, 1e18, 400e18);
         assertEq(_bet(ann), 1e18);
     }
 
@@ -197,7 +195,7 @@ contract StaddleTest is Base {
         _start();
         for (uint256 i; i < 8; i++) {
             feed.set(bound(ps[i], 200e18, 740e18));
-            s.refill(ann, 0, "");
+            _hold(annKey, 1e18, 0);
         }
         assertApproxEqAbs(_total(1e18), 1000e18, 0.52e18);
         assertEq(_bet(ann), 1e18);

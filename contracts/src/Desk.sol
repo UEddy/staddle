@@ -12,7 +12,8 @@ import {Staddle} from "./Staddle.sol";
 contract Desk {
     TestDollar public immutable dollar;
     Staddle public immutable staddle;
-    address public immutable operator;
+    address public immutable keeper;
+    address public operator;
 
     /// One shielded payment can be used once. The key is keccak256(Zcash txid, a secret
     /// only the payer and the desk know), so the chain never shows which Zcash payment
@@ -26,13 +27,16 @@ contract Desk {
     event PaidOut(address indexed owner, bytes32 indexed releaseId, bytes32 receipt, uint256 dollars);
     /// An order that couldn't be carried out: its ZEC went straight back.
     event Refused(bytes32 indexed receipt);
+    event OperatorChanged(address operator);
 
+    error OnlyKeeper();
     error OnlyOperator();
     error AlreadyUsed();
 
     constructor(TestDollar dollar_, Staddle staddle_, address operator_) {
         dollar = dollar_;
         staddle = staddle_;
+        keeper = msg.sender;
         operator = operator_;
         dollar_.approve(address(staddle_), type(uint256).max);
     }
@@ -40,6 +44,13 @@ contract Desk {
     modifier onlyOperator() {
         if (msg.sender != operator) revert OnlyOperator();
         _;
+    }
+
+    /// @notice Hand the desk to another key, for when it moves house.
+    function setOperator(address next) external {
+        if (msg.sender != keeper) revert OnlyKeeper();
+        operator = next;
+        emit OperatorChanged(next);
     }
 
     function _spend(bytes32 receipt) private {

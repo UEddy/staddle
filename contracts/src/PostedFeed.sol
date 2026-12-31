@@ -17,12 +17,15 @@ contract PostedFeed is IFeed, EIP712 {
     uint256 public constant STEP_BPS_PER_MINUTE = 100;
     uint256 public constant MAX_AGE = 2 minutes;
 
-    address public immutable signer;
+    address public immutable keeper;
+    address public signer;
     uint256 private _price;
     uint256 private _at;
 
     event Posted(uint256 price, uint256 at);
+    event SignerChanged(address signer);
 
+    error OnlyKeeper();
     error WrongSigner();
     error TooOld();
     error FromTheFuture();
@@ -31,10 +34,18 @@ contract PostedFeed is IFeed, EIP712 {
 
     constructor(address signer_, uint256 firstPrice) EIP712("Staddle Posted Feed", "1") {
         if (firstPrice == 0) revert NoPrice();
+        keeper = msg.sender;
         signer = signer_;
         _price = firstPrice;
         _at = block.timestamp;
         emit Posted(firstPrice, block.timestamp);
+    }
+
+    /// @notice Hand the price to another key, for when the test desk moves house.
+    function setSigner(address next) external {
+        if (msg.sender != keeper) revert OnlyKeeper();
+        signer = next;
+        emit SignerChanged(next);
     }
 
     function latest() external view returns (uint256, uint256) {

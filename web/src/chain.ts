@@ -1,4 +1,4 @@
-import { createPublicClient, http, parseAbi, type Address, type Hex } from 'viem'
+import { createPublicClient, http, parseAbi, type Address } from 'viem'
 import { bscTestnet } from 'viem/chains'
 import where from '../../contracts/deployments/97.json'
 import network from '../../shared/network.json'
@@ -37,22 +37,22 @@ export const dollarAbi = parseAbi([
 ])
 export const feedAbi = parseAbi(['function latest() view returns (uint256 price, uint256 at)'])
 
-export interface Price { dollars: string; at: number; update: Hex }
-
-async function ask<T>(path: string, init?: RequestInit): Promise<T> {
-  let r: Response
-  try {
-    r = await fetch(path, init)
-  } catch {
-    throw new Error('You seem to be offline. Check your connection and try again.')
-  }
-  const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(j.error ?? 'The server didn’t answer. Try again in a minute.')
-  return j
+/** The price the contracts are using, and when it was true. The desk posts one every
+ *  75 seconds, so an old price means the desk is asleep. */
+export async function getPrice() {
+  const [price, at_] = await client.readContract({ address: at.feed, abi: feedAbi, functionName: 'latest' })
+  return { price, at: Number(at_) }
 }
-export const getPrice = () => ask<Price>('/api/price')
-export const relayRelease = (body: { owner: Address; deadline: string; signature: Hex }) =>
-  ask<{ hash: Hex }>('/api/relay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+/** The entry that closed this owner's bet, looked for from the moment they asked. */
+export async function released(owner: Address, from: bigint) {
+  const last = await client.getBlockNumber()
+  for (let a = from; a <= last; a += 9000n) {
+    const found = await client.getContractEvents({ address: at.staddle, abi: staddleAbi, eventName: 'Released', args: { owner, to: at.desk }, fromBlock: a, toBlock: a + 8999n < last ? a + 8999n : last })
+    if (found[0]) return found[0]
+  }
+  return null
+}
 
 export const wad = (n: bigint) => Number(n) / 1e18
 export const usd = (n: number, cents = true) =>

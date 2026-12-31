@@ -1,7 +1,8 @@
 // What travels inside the shielded memo. The chain sees none of it: which BNB address
 // is being paid, how much ZEC stays behind, and where the ZEC should come back to.
 //
-//   st1.<version, owner, zec, deadline, secret, signature>.<return address>
+//   st1.<1, owner, zec, deadline, secret, signature>.<return address>   hold this much steady
+//   st1.<2, owner, deadline, secret, signature>                         switch it off
 import { concatHex, hexToBytes, bytesToHex, keccak256 } from 'viem'
 
 export const MEMO_LIMIT = 512
@@ -21,6 +22,9 @@ export function encode({ owner, zec, deadline, secret, signature, returnTo }) {
   return memo
 }
 
+export const encodeRelease = ({ owner, deadline, secret, signature }) =>
+  `st1.${b64.to(hexToBytes(concatHex(['0x02', owner, bytesToHex(uint(deadline, 5)), secret, signature])))}`
+
 /** Returns null for anything that isn't an order, so stray payments are simply skipped. */
 export function decode(memo) {
   const [tag, body, returnTo, extra] = memo.replace(/\0+$/, '').split('.')
@@ -31,6 +35,14 @@ export function decode(memo) {
   } catch {
     return null
   }
+  if (b[0] === 2 && b.length === 107 && returnTo === undefined)
+    return {
+      release: true,
+      owner: bytesToHex(b.slice(1, 21)),
+      deadline: read(b.slice(21, 26)),
+      secret: bytesToHex(b.slice(26, 42)),
+      signature: bytesToHex(b.slice(42))
+    }
   if (b[0] === 1 && b.length === 115 && /^u(test)?1[a-z0-9]{40,400}$/.test(returnTo ?? ''))
     return {
       owner: bytesToHex(b.slice(1, 21)),

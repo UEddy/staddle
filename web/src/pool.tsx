@@ -16,7 +16,7 @@ export function Pool() {
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
-    const price = parseUnits((await getPrice()).dollars, 18)
+    const { price } = await getPrice()
     const read = <T,>(functionName: string, args: unknown[] = []) => client.readContract({ address: at.staddle, abi: staddleAbi, functionName, args } as any) as Promise<T>
     const [value, cash, entry, rate, room, supply] = await Promise.all([read<bigint>('poolValue', [price]), read<bigint>('poolCash'), read<bigint>('totalEntry'), read<bigint>('rate'), read<bigint>('room'), read<bigint>('totalSupply')])
     let shares = 0n, dollars = 0n, last = 0n
@@ -51,14 +51,12 @@ export function Pool() {
     if ((await client.readContract({ address: at.dollar, abi: dollarAbi, functionName: 'balanceOf', args: [account] })) < n) throw new Error('You have fewer test dollars than that. Get some first.')
     if ((await client.readContract({ address: at.dollar, abi: dollarAbi, functionName: 'allowance', args: [account, at.staddle] })) < n)
       await sure(await w.writeContract({ account, chain: bscTestnet, address: at.dollar, abi: dollarAbi, functionName: 'approve', args: [at.staddle, n] }))
-    const { update } = await getPrice()
-    await sure(await w.writeContract({ account, chain: bscTestnet, address: at.staddle, abi: staddleAbi, functionName: 'supply', args: [n, update] }))
+    await sure(await w.writeContract({ account, chain: bscTestnet, address: at.staddle, abi: staddleAbi, functionName: 'supply', args: [n, '0x'] }))
   })
   const withdraw = act('Taking it out…', async (w, account) => {
     if (!s) return
-    const { update } = await getPrice()
-    await client.simulateContract({ account, address: at.staddle, abi: staddleAbi, functionName: 'withdraw', args: [s.shares, update] })
-    await sure(await w.writeContract({ account, chain: bscTestnet, address: at.staddle, abi: staddleAbi, functionName: 'withdraw', args: [s.shares, update] }))
+    await client.simulateContract({ account, address: at.staddle, abi: staddleAbi, functionName: 'withdraw', args: [s.shares, '0x'] })
+    await sure(await w.writeContract({ account, chain: bscTestnet, address: at.staddle, abi: staddleAbi, functionName: 'withdraw', args: [s.shares, '0x'] }))
   })
 
   return (
@@ -94,7 +92,7 @@ const writer = (p: EIP1193Provider) => createWalletClient({ chain: bscTestnet, t
 const friendly = (e: unknown) => {
   const m = String((e as Error)?.message ?? e)
   if (/PoolInUse/.test(m)) return 'Those dollars are covering open bets, so they can’t leave yet. Take out less, or wait for a holder to switch off.'
-  if (/StalePrice/.test(m)) return 'The price went out of date while you were approving. Try again.'
+  if (/StalePrice/.test(m)) return 'The test desk is asleep, so the price is out of date. Your dollars are safe. Try again when it is awake.'
   if (/reject|denied/i.test(m)) return 'You cancelled in your wallet. Nothing was sent.'
   if (/insufficient funds|gas/i.test(m)) return 'This wallet has no test BNB for gas. Get a little from a BNB testnet faucet first.'
   return m.split('\n')[0]

@@ -8,7 +8,7 @@ What changes, what it costs, and what has to be true first. Prices were read on 
 
 ## What is replaced
 
-**The desk becomes NEAR Intents.** It swaps shielded ZEC for USDT on BNB Chain and back. The payment goes to the deposit address it gives for each quote, so the signed order can't ride in the memo any more. The app keeps the order and hands it to the contract once the USDT lands at the holder's new address. That address needs a way to act without BNB for gas, so the relay stays.
+**The desk becomes NEAR Intents.** It swaps shielded ZEC for USDT on BNB Chain and back. The payment goes to the deposit address it gives for each quote, so the signed order can't ride in the memo any more. The app keeps the order and hands it to the contract once the USDT lands at the holder's new address. That address has no BNB for gas, so a small service has to deliver the holder's signed orders. It can't change them.
 Cost: 0.20% of each swap with a free API key, 0.25% more without one ([fees](https://docs.near-intents.org/resources/fees)), plus the price gap of the trade. The tests assume 0.5% each way in all.
 
 **The posted price becomes an independent feed.** We found no ZEC/USD feed from Chainlink on BNB testnet, and have not confirmed one on the main network. This has to be settled first: the contract is only as honest as its price. It needs a source that updates within two minutes and a second one to compare it with.

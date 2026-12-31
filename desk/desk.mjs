@@ -2,9 +2,11 @@
 // real chains. One pass:
 //   1. sync the shielded wallet
 //   2. for each new payment with an order in its memo, pay test dollars into the keep
-//   3. for each release paid to the desk, send shielded ZEC back
-//   4. shrink any bet that is running low
-//   5. post the price now and then, so the app can tell that the desk is awake
+//   3. for each order to switch off, close the bet; the owner needs no BNB for it
+//   4. for each release paid to the desk, send shielded ZEC back
+//   5. shrink any bet that is running low
+// Beside that it posts the price every 75 seconds, which keeps the contracts usable by
+// anyone and shows the app that the desk is awake.
 // It keeps no records of its own. What is done is read from the two chains each time, so
 // a pass that dies half way is picked up by the next one.
 import fs from 'node:fs'
@@ -23,6 +25,8 @@ const transport = http(env('BSC_RPC', 'https://bsc-testnet-rpc.publicnode.com'),
 const chain = { ...bscTestnet, id: where.chainId }
 const pub = createPublicClient({ chain, transport, pollingInterval: 1000 })
 const wal = createWalletClient({ chain, transport, account: operator })
+/** Posts prices, from its own address so it never waits behind a payment. */
+const poster = createWalletClient({ chain, transport, account: signer })
 const zec = new ZcashWallet({ bin: env('ZCASH_DEVTOOL', 'zcash-devtool'), dir: env('ZCASH_WALLET'), identity: env('ZCASH_IDENTITY'), server: env('ZCASH_SERVER', '127.0.0.1:9067') })
 
 const CONFIRMATIONS = Number(env('CONFIRMATIONS', '3'))
@@ -46,6 +50,7 @@ const staddleAbi = parseAbi([
   'function isLow(address owner, uint256 price) view returns (bool)',
   'function trim(address owner, bytes priceUpdate) returns (uint256)',
   'function keeps(address) view returns (uint256 zec, uint256 bet, uint256 dollars, uint256 entry, uint256 rateMark)',
+  'function release(address owner, address to, uint256 deadline, bytes sig, bytes priceUpdate) returns (uint256)',
   ...errors
 ])
 const Released = parseAbiItem('event Released(address indexed owner, address indexed to, uint256 dollars, uint256 price)')
@@ -56,9 +61,9 @@ const price = async () => signPrice(signer, where.feed, where.chainId, await mar
 /** Orders that can never succeed. Everything else is tried again on the next pass. */
 const HOPELESS = new Set(['Expired', 'BadSignature', 'NothingHeld', 'Zero'])
 
-async function write(address, abi, functionName, args) {
-  const { request } = await pub.simulateContract({ account: operator, address, abi, functionName, args })
-  const hash = await wal.writeContract(request)
+async function write(address, abi, functionName, args, by = wal) {
+  const { request } = await pub.simulateContract({ account: by.account, address, abi, functionName, args })
+  const hash = await by.writeContract(request)
   const r = await pub.waitForTransactionReceipt({ hash, timeout: 90_000 })
   if (r.status !== 'success') throw new Error(`${functionName} failed in ${hash}`)
   return hash
@@ -75,7 +80,7 @@ async function payments() {
   const tip = zec.tip()
   for (const p of zec.received()) {
     const order = decode(p.memo)
-    if (!order || p.zat < MIN_ZAT || p.height < where.zcashFrom) continue
+    if (!order || order.release || p.zat < MIN_ZAT || p.height < where.zcashFrom) continue
     const rec = receipt(p.txid, order.secret)
     if (await read(where.desk, deskAbi, 'used', [rec])) {
       // A refused order was sent back, so its address was never vouched for by an owner.
@@ -96,6 +101,26 @@ async function payments() {
       if (!HOPELESS.has(why(e))) throw e
       await sendBack(p, order, rec, why(e))
     }
+  }
+}
+
+/** Orders to switch off that were carried out, or never can be. */
+const closed = new Set()
+
+async function closings() {
+  const tip = zec.tip()
+  for (const p of zec.received()) {
+    if (closed.has(p.txid) || p.height < where.zcashFrom || tip - p.height + 1 < CONFIRMATIONS) continue
+    const order = decode(p.memo)
+    if (order?.release) {
+      try {
+        const hash = await write(where.staddle, staddleAbi, 'release', [order.owner, where.desk, order.deadline, order.signature, (await price()).update])
+        log(`switched off ${order.owner} from ${p.txid}: ${hash}`)
+      } catch (e) {
+        if (!HOPELESS.has(why(e))) throw e
+      }
+    }
+    closed.add(p.txid)
   }
 }
 
@@ -146,7 +171,16 @@ async function releases() {
     if (!txid) {
       const now = await price()
       const zat = ((dollars * 10n ** 8n) / now.price * (10_000n - SPREAD_BPS)) / 10_000n - NETWORK_FEE
-      if (zat > 0n) txid = await zec.send(back.address, zat, memo)
+      if (zat > 0n) {
+        try {
+          txid = await zec.send(back.address, zat, memo)
+        } catch (e) {
+          if (!/Insufficient balance/.test(e.message)) throw e
+          // New coins need about ten confirmations before they can be sent on.
+          log(`release ${id} waits for coins to settle`)
+          continue
+        }
+      }
       log(`sent ${zat} zatoshi back for ${owner}: ${txid}`)
     }
     const hash = await write(where.desk, deskAbi, 'settle', [id, owner, txid ? receipt(txid, back.secret) : id, dollars])
@@ -167,12 +201,13 @@ async function trims() {
 }
 
 const feedAbi = parseAbi(['function update(bytes data)', 'function latest() view returns (uint256 price, uint256 at)', ...errors])
-const HEARTBEAT = 20 * 60
+/** The contracts refuse a price older than two minutes. */
+const HEARTBEAT = 75
 
-async function heartbeat() {
+async function post() {
   const [, at] = await read(where.feed, feedAbi, 'latest')
   if (Date.now() / 1000 - Number(at) < HEARTBEAT) return
-  await write(where.feed, feedAbi, 'update', [(await price()).update])
+  await write(where.feed, feedAbi, 'update', [(await price()).update], poster)
 }
 
 async function pass() {
@@ -180,9 +215,9 @@ async function pass() {
   await zec.enhance()
   refused = new Set(zec.sent().map((s) => s.memo.match(/^Staddle returned your payment ([0-9a-f]{64})$/)?.[1]).filter(Boolean))
   await payments()
+  await closings()
   await releases()
   await trims()
-  await heartbeat()
 }
 
 /** The last pass, for anyone asking whether the desk is awake. */
@@ -191,18 +226,31 @@ function pulse(words) {
 }
 
 // A desk with other keys than the contracts name could take payments and never answer them.
+let known = 0
 const mine = async () => {
+  if (Date.now() - known < 60_000) return true
   const [o, s] = await Promise.all([
     read(where.desk, parseAbi(['function operator() view returns (address)']), 'operator'),
     read(where.feed, parseAbi(['function signer() view returns (address)']), 'signer')
   ])
-  return o === operator.address && s === signer.address
+  const yes = o === operator.address && s === signer.address
+  known = yes ? Date.now() : 0
+  return yes
 }
 
 let stopping = false
 process.on('SIGTERM', () => { stopping = true })
 
 const every = Number(process.argv.find((a) => a.startsWith('--every='))?.slice(8) ?? 0)
+async function posting() {
+  while (!stopping) {
+    try { if (await mine()) await post() } catch (e) { log('price not posted:', e.shortMessage ?? e.message) }
+    await new Promise((r) => setTimeout(r, 5000).unref())
+  }
+}
+if (every) posting()
+else await mine() && await post()
+
 do {
   try {
     if (await mine()) {

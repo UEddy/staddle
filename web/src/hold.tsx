@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toHex, type Address, type Hex, type PrivateKeyAccount } from 'viem'
-import { domain, encode, receipt, releaseId, toWad, types } from '../../shared/order.mjs'
-import { at, bnbTx, client, deskAbi, feedAbi, getPrice, network, relayRelease, short, staddleAbi, usd, wad, zec, zecTx } from './chain'
+import { domain, encode, encodeRelease, receipt, releaseId, toWad, types } from '../../shared/order.mjs'
+import { at, bnbTx, client, deskAbi, getPrice, network, released, short, staddleAbi, usd, wad, zec, zecTx } from './chain'
 import * as noir from './noir'
 import { Barn } from './barn'
 import replay from '../../data/replay.json'
@@ -14,7 +14,7 @@ interface Keep { zec: number; bet: number; dollars: number; nonce: bigint }
 /** Kept in this browser so a closed tab can pick up where it was. No keys. */
 type Trip =
   | { kind: 'in'; owner: Address; txid: string; secret: Hex; at: number; zec: string }
-  | { kind: 'out'; owner: Address; hash: Hex; id: Hex; dollars: number; at: number }
+  | { kind: 'out'; owner: Address; txid: string; dollars: number; from: string; hash?: Hex; id?: Hex }
 
 const tripKey = (owner: string) => `staddle:${at.staddle}:${owner.toLowerCase()}`
 const save = (t: Trip | null, owner: string) => t ? localStorage.setItem(tripKey(owner), JSON.stringify(t)) : localStorage.removeItem(tripKey(owner))
@@ -33,18 +33,15 @@ export function Hold() {
   const setTrip = useCallback((t: Trip | null, owner: string) => { save(t, owner); setTripState(t) }, [])
 
   const refresh = useCallback(async () => {
-    const [p, room, rate, latest] = await Promise.all([
+    const [p, room, rate] = await Promise.all([
       getPrice(),
       client.readContract({ address: at.staddle, abi: staddleAbi, functionName: 'room' }),
-      client.readContract({ address: at.staddle, abi: staddleAbi, functionName: 'rate' }),
-      client.readContract({ address: at.feed, abi: feedAbi, functionName: 'latest' })
+      client.readContract({ address: at.staddle, abi: staddleAbi, functionName: 'rate' })
     ])
-    const price = Number(p.dollars)
-    setMarket({ price, room: wad(room), rate: wad(rate), deskSeen: Number(latest[1]) })
+    setMarket({ price: wad(p.price), room: wad(room), rate: wad(rate), deskSeen: p.at })
     if (!key) return
-    const wadPrice = BigInt(Math.round(price * 1e4)) * 10n ** 14n
     const [worth, nonce] = await Promise.all([
-      client.readContract({ address: at.staddle, abi: staddleAbi, functionName: 'worth', args: [key.address, wadPrice] }),
+      client.readContract({ address: at.staddle, abi: staddleAbi, functionName: 'worth', args: [key.address, p.price] }),
       client.readContract({ address: at.staddle, abi: staddleAbi, functionName: 'nonces', args: [key.address] })
     ])
     setKeep({ dollars: wad(worth[0]), bet: wad(worth[1]), zec: wad(worth[2]), nonce })
@@ -69,6 +66,10 @@ export function Hold() {
         if (!live) return
         setTrip(null, trip.owner)
         setDone(String(covered) !== trip.zec ? 'The desk couldn’t use that order, so your ZEC is on its way back to your wallet.' : null)
+      } else if (!trip.id) {
+        const r = await released(trip.owner, BigInt(trip.from))
+        if (!live || !r) return
+        return setTrip({ ...trip, hash: r.transactionHash, id: releaseId(r.transactionHash, r.logIndex) }, trip.owner)
       } else {
         const back = await client.readContract({ address: at.desk, abi: deskAbi, functionName: 'returned', args: [trip.id] })
         if (!live || BigInt(back) === 0n) return
@@ -113,19 +114,17 @@ export function Hold() {
     setTrip({ kind: 'in', owner: key.address, txid, secret, at: Date.now(), zec: String(toWad(zat)) }, key.address)
   })()
 
-  const release = act('Switching off…', async () => {
+  const release = act('Approve the switch-off in Noir…', async () => {
     if (!key || !keep) return
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600)
+    const deadline = BigInt(Math.floor(Date.now() / 1000) + 86_400)
+    const secret = toHex(crypto.getRandomValues(new Uint8Array(16)))
     const signature = await key.signTypedData({
       domain: domain(at.staddle, at.chainId), types, primaryType: 'Release',
       message: { owner: key.address, to: at.desk, nonce: keep.nonce, deadline }
     })
-    const { hash } = await relayRelease({ owner: key.address, deadline: String(deadline), signature })
-    const r = await client.waitForTransactionReceipt({ hash })
-    const log = r.logs.find((l) => l.address.toLowerCase() === at.staddle.toLowerCase() && l.topics[0] === '0x' + RELEASED)
-    if (r.status !== 'success' || !log) throw new Error('BNB testnet refused the request. Nothing changed. Try again.')
-    setTrip({ kind: 'out', owner: key.address, hash, id: releaseId(hash, log.logIndex), dollars: keep.dollars, at: Date.now() }, key.address)
-    await refresh()
+    const from = String(await client.getBlockNumber())
+    const txid = await noir.send(network.deskZcash, network.releaseZec, encodeRelease({ owner: key.address, deadline, secret, signature }))
+    setTrip({ kind: 'out', owner: key.address, txid, dollars: keep.dollars, from }, key.address)
   })
 
   const holding = keep && keep.zec > 0
@@ -154,8 +153,6 @@ export function Hold() {
 }
 /** The last weeks of real prices, for the ground under the barn. */
 const past = (replay.answers.days as number[][]).slice(-150).map((d) => d[1] / 100)
-/** keccak256("Released(address,address,uint256,uint256)") */
-const RELEASED = '29e9bc035f01bfa0da19263257dbbaeb34bf6c9c780d975b99cb802aecfcf1a2'
 
 function Start({ connect, busy, market }: { connect: () => void; busy: string | null; market: Market | null }) {
   return (
@@ -237,7 +234,7 @@ function Holding({ keep, market, wallet, payIn, release, busy, owner }: { keep: 
         <div><dt>Bet can shrink above</dt><dd>{keep.bet ? usd(lowAt(keep, market.price)) : 'no bet left'}</dd></div>
       </dl>
       <button onClick={release} disabled={!!busy}>{busy ?? 'Switch it off'}</button>
-      <p className="note">Switching off closes the bet and sends about {zec(back)} ZEC back to your shielded wallet. Your dollar half is at <a href={`${network.bscExplorer}/address/${owner}`}>{short(owner)}</a>, which nothing links to your Zcash wallet. <DeskSeen market={market} /></p>
+      <p className="note">Switching off takes one more shielded payment, of {network.releaseZec} ZEC, with the order inside it. The bet closes and about {zec(back)} ZEC comes back to your shielded wallet. Your dollar half is at <a href={`${network.bscExplorer}/address/${owner}`}>{short(owner)}</a>, which nothing links to your Zcash wallet. <DeskSeen market={market} /></p>
     </section>
   )
 }
@@ -256,16 +253,15 @@ function Halves({ zecPart, dollarPart, zecWords, dollarWords }: { zecPart: numbe
 
 function DeskSeen({ market }: { market: Market }) {
   const minutes = Math.round((Date.now() / 1000 - market.deskSeen) / 60)
-  return minutes > 45
-    ? <strong>The test desk is asleep. A payment is safe and waits until it wakes.</strong>
-    : <>The test desk was last awake {minutes < 2 ? 'just now' : `${minutes} minutes ago`}.</>
+  return minutes > 4
+    ? <strong>The test desk is asleep, and the price here is from {minutes < 120 ? `${minutes} minutes` : minutes < 2880 ? `${Math.round(minutes / 60)} hours` : `${Math.round(minutes / 1440)} days`} ago. A payment is safe and waits until the desk wakes.</strong>
+    : <>The test desk is awake.</>
 }
 
 function Crossing({ trip, market }: { trip: Trip; market: Market | null }) {
   const [mined, setMined] = useState(0)
-  const txid = trip.kind === 'in' ? trip.txid : null
+  const { txid } = trip
   useEffect(() => {
-    if (!txid) return
     const look = () => fetch(`https://api.testnet.zecblock.com/v1/transactions/${txid}`).then((r) => r.ok ? r.json() : null).then((j) => setMined(Number(j?.data?.confirmations ?? 0))).catch(() => {})
     look()
     const t = setInterval(look, 8000)
@@ -278,7 +274,9 @@ function Crossing({ trip, market }: { trip: Trip; market: Market | null }) {
         { words: 'The desk puts dollars behind your ZEC', done: false }
       ]
     : [
-        { words: `Bet closed, ${usd(trip.dollars)} on its way to the desk`, link: bnbTx(trip.hash), done: true },
+        { words: 'Order to switch off sent', link: zecTx(trip.txid), done: true },
+        { words: mined || trip.hash ? `On Zcash, ${trip.hash ? 3 : Math.min(mined, 3)} of 3 confirmations` : 'Waiting for the next Zcash block', done: !!trip.hash || mined >= 3 },
+        { words: `The bet closes and ${usd(trip.dollars)} goes to the desk`, link: trip.hash && bnbTx(trip.hash), done: !!trip.hash },
         { words: 'The desk sends shielded ZEC back to you', done: false }
       ], [trip, mined])
   const now = steps.findIndex((s) => !s.done)

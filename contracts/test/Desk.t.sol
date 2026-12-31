@@ -67,6 +67,19 @@ contract DeskTest is Base {
         vm.stopPrank();
     }
 
+    function test_the_desk_can_move_to_a_new_key() public {
+        address next = makeAddr("next");
+        vm.prank(op);
+        vm.expectRevert(Desk.OnlyKeeper.selector);
+        desk.setOperator(next);
+        desk.setOperator(next);
+        vm.prank(op);
+        vm.expectRevert(Desk.OnlyOperator.selector);
+        desk.refuse("p");
+        vm.prank(next);
+        desk.refuse("p");
+    }
+
     function test_tap_once_a_day() public {
         vm.startPrank(riser);
         vm.expectRevert(TestDollar.OncePerDay.selector);
@@ -106,6 +119,18 @@ contract PostedFeedTest is Test {
         bytes32 h = keccak256(abi.encode(keccak256("Price(uint256 price,uint256 at)"), price, at));
         (uint8 v, bytes32 r, bytes32 ss) = vm.sign(k, keccak256(abi.encodePacked("\x19\x01", dom, h)));
         return abi.encode(price, at, abi.encodePacked(r, ss, v));
+    }
+
+    function test_the_price_can_move_to_a_new_key() public {
+        vm.prank(address(0xBAD));
+        vm.expectRevert(PostedFeed.OnlyKeeper.selector);
+        f.setSigner(address(0xBAD));
+        f.setSigner(vm.addr(0xCAFE));
+        bytes memory old = _post(key, 501e18, block.timestamp + 1);
+        vm.expectRevert(PostedFeed.WrongSigner.selector);
+        f.update(old);
+        f.update(_post(0xCAFE, 501e18, block.timestamp + 1));
+        assertEq(_p(), 501e18);
     }
 
     function _p() internal view returns (uint256 p) {

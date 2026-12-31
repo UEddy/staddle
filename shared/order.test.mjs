@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decode, encode, receipt } from './order.mjs'
+import { decode, encode, encodeRelease, receipt } from './order.mjs'
 
 const owner = '0xbe4d2d318cd74961d75135e81d61fc7cbcfb85a6'
 const secret = '0x00112233445566778899aabbccddeeff'
@@ -12,6 +12,12 @@ test('a hold survives the trip, with the longest usual address', () => {
   const memo = encode(o)
   assert.ok(memo.length <= 512)
   assert.deepEqual(decode(memo + '\0\0\0'), o)
+})
+
+test('switching off survives the trip too', () => {
+  const o = { owner, deadline: 1_798_700_000n, secret, signature }
+  assert.deepEqual(decode(encodeRelease(o) + '\0'), { release: true, ...o })
+  assert.equal(decode(encodeRelease(o) + '.' + long), null)
 })
 
 test('anything else is not an order', () => {
